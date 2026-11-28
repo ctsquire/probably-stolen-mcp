@@ -49,16 +49,25 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_live_shop',
     title: 'Read the live Probably Stolen shop',
-    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, customer offers and trades, custom gun orders, security actions, and after-hours status.',
+    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers and trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders, security actions, after-hours status, and the run ending (runEnded, endingId, endingReason, canContinuePlaying). While a game is starting, gameLoading is true.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('status'),
   }),
 
   defineTool({
+    name: 'get_shop_report',
+    title: 'Read the shop report',
+    description: 'Read what the morning report tablet shows: known events for the next two weeks with their days and price effects on item types (reportEvents), the Landlord\'s rent notice and the buyout price notice, total wealth, store attractiveness and the trash penalty, Commissary tokens, active starting perks, and the nightly services charged when sleeping (nightlyServices). reportOpen says whether the tablet is on screen; close it with shop_day_action close_report.',
+    inputSchema: {},
+    annotations: readOnly,
+    plan: () => send('report'),
+  }),
+
+  defineTool({
     name: 'list_live_inventory',
     title: 'List owned items and containers in the live game',
-    description: 'At the shop, read inventory, counters, display case, and owned storage. At the Dumping Ground, read ground loot, pockets, and backpack storage. Search by item name, identifier, or container. Guns and gun mods include their stats in details. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
+    description: 'At the shop, read inventory, counters, display case, and owned storage. At the Dumping Ground or the Commissary, read the ground (loot or purchases), pockets, and backpack storage. Search by item name, identifier, or container. Guns and gun mods include their stats in details. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
     inputSchema: {
       query: z.string().trim().min(1).max(160).optional(),
       limit: z.int().min(1).max(100).default(35),
@@ -216,6 +225,27 @@ export const gameTools: GameTool[] = [
   }),
 
   defineTool({
+    name: 'commissary_action',
+    title: 'Shop at the Commissary',
+    description: 'At the Commissary (outingLocation commissary in get_live_shop): list its stock with prices in Commissary tokens, buy an item by itemId at its listed price, redeem the food stamps you own for tokens, or cash in winning lottery tickets for credits. Purchases land on the after-hours ground; pack them into a pocket or backpack with list_live_inventory and move_item before returning to the shop. Only call this tool when the user requests gameplay.',
+    inputSchema: {
+      shopSession: token,
+      action: z.enum(['list', 'buy', 'redeem_food_stamps', 'redeem_lottery']),
+      itemId: z.string().trim().min(1).max(80).optional(),
+      expectedPrice: price.optional(),
+    },
+    annotations: action,
+    plan: ({ action: step, itemId, expectedPrice, shopSession }) => {
+      const extras = [itemId, expectedPrice].filter(value => value !== undefined).length;
+      if (extras !== (step === 'buy' ? 2 : 0)) {
+        return { error: 'Pass an item ID and a price only when buying a listed Commissary item.' };
+      }
+      const commands = { list: 'list_commissary', buy: 'buy_commissary', redeem_food_stamps: 'redeem_food_stamps', redeem_lottery: 'redeem_lottery' } as const;
+      return send(commands[step], { shopSession, commissaryItemId: itemId, expectedPrice });
+    },
+  }),
+
+  defineTool({
     name: 'fish_tank_action',
     title: 'Inspect, open, or close an aquaculture tank',
     description: 'Choose an owned Recirculating Aquaculture System from the latest list_live_inventory. Returns window visibility, live stock, water volume and required amount, waste percentage, power, and container IDs for the fish grid, water slot, and feed dispenser slot.',
@@ -253,6 +283,56 @@ export const gameTools: GameTool[] = [
     inputSchema: { shopSession: token, customerToken: token, direction: z.enum(['buy', 'sell']), expectedPrice: price },
     annotations: action,
     plan: ({ direction, ...args }) => send(direction === 'buy' ? 'buy_all' : 'sell_all', args),
+  }),
+
+  defineTool({
+    name: 'bargain',
+    title: 'Bargain with the current customer',
+    description: 'Use the negotiation panel\'s Bargain window. Read get_live_shop first: bargainAvailable and bargainBlockReason say whether bargaining is possible now, and bargainOptions lists each type the game offers with its percents, the game\'s successChance and leaveChance for each percent, and canOffer. When the customer buys from you: discount lowers your price (always accepted, raises their budget and your reputation gain) and markup raises it (may be refused, or the customer may walk out). When the customer sells to you: buying_markup pays more (always accepted) and buying_discount pays less (may be refused or walk out). blackmail and threaten take 20% but only work on a wanted customer or an Aug respectively and cost reputation otherwise. Pass percent (10, 25, 50, or 75) for the first four types only. Each type can be tried once per customer. Advance the reply with dialogue_action, then read the new negotiated price before trading. Only call this tool when the user requests gameplay.',
+    inputSchema: {
+      shopSession: token,
+      customerToken: token,
+      type: z.enum(['discount', 'markup', 'buying_markup', 'buying_discount', 'blackmail', 'threaten']),
+      percent: z.union([z.literal(10), z.literal(25), z.literal(50), z.literal(75)]).optional(),
+    },
+    annotations: destructive,
+    plan: ({ type, percent, ...args }) => {
+      const fixed = type === 'blackmail' || type === 'threaten';
+      if (fixed !== (percent === undefined)) {
+        return { error: 'Pass a percent for discount, markup, buying_markup, and buying_discount only.' };
+      }
+      return send('bargain', { ...args, bargainType: type, bargainPercent: percent });
+    },
+  }),
+
+  defineTool({
+    name: 'accept_wholesale',
+    title: 'Accept a seller\'s wholesale offer',
+    description: 'Buy everything a selling customer offers at their wholesale discount, as the Accept wholesale button does. get_live_shop shows wholesaleAvailable, wholesalePrice, wholesaleDiscount, and canAcceptWholesale; pass the current customerToken and wholesalePrice. Refresh afterwards. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, customerToken: token, expectedPrice: price },
+    annotations: action,
+    plan: args => send('accept_wholesale', args),
+  }),
+
+  defineTool({
+    name: 'barter_action',
+    title: 'Show another barter offer or accept a barter',
+    description: 'For a bartering customer (barterActive in get_live_shop): barterText and barterItems describe what they offer, barterWants lists what they want, and barterSet / barterSetCount show which of their offers is on the counter. Use next or previous when canCycleBarter is true to show another offer. To accept, move the wanted items from your inventory to the Back counter with move_item until barterAcceptable is true, then use accept when canAcceptBarter is true. Refresh afterwards. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, customerToken: token, action: z.enum(['next', 'previous', 'accept']) },
+    annotations: action,
+    plan: ({ action: step, ...args }) => {
+      const commands = { next: 'next_barter_set', previous: 'previous_barter_set', accept: 'accept_barter' } as const;
+      return send(commands[step], args);
+    },
+  }),
+
+  defineTool({
+    name: 'buy_information',
+    title: 'Buy information from an information dealer',
+    description: 'Pay an information dealer (infoDealerActive in get_live_shop) when canBuyInformation is true, passing the current customerToken and infoPrice. Then advance the dialogue to hear the information. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, customerToken: token, expectedPrice: price },
+    annotations: action,
+    plan: args => send('buy_information', args),
   }),
 
   defineTool({
@@ -377,10 +457,19 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'return_to_main_menu',
     title: 'Return from the ending screen to the main menu',
-    description: 'After a run ends, return to the main menu when canReturnToMenu is true. Wait for get_live_shop to report the shop is unloaded before loading a save.',
+    description: 'After a run ends (runEnded in get_live_shop), return to the main menu when canReturnToMenu is true. Wait for get_live_shop to report the shop is unloaded before loading a save.',
     inputSchema: { shopSession: token },
     annotations: action,
     plan: args => send('return_to_menu', args),
+  }),
+
+  defineTool({
+    name: 'continue_playing',
+    title: 'Keep playing after the ending',
+    description: 'After an ending that lets the run continue (canContinuePlaying in get_live_shop, for example after buying the shop), close the ending screen and keep playing the same run. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token },
+    annotations: action,
+    plan: args => send('continue_playing', args),
   }),
 
   defineTool({

@@ -9,6 +9,18 @@ namespace ProbablyStolenMcpBridge
         private const string Doctor = "dr_jackson";
         private float transitionUntil;
 
+        /// <summary>Outings whose after-hours ground and pockets the inventory tools can reach.</summary>
+        internal static bool HasGround(string locationId)
+        {
+            return locationId == DumpingGround || locationId == CommissaryBridge.LocationId;
+        }
+
+        /// <summary>True inside the shop, or at an outing whose ground and pockets the inventory tools can reach.</summary>
+        internal static bool InventoryReachable()
+        {
+            return !ModHelper.IsOutsideStore() || HasGround(ModHelper.GetCurrentAfterhourLocationId());
+        }
+
         internal void Reset()
         {
             transitionUntil = 0;

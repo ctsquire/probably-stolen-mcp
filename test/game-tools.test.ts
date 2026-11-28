@@ -27,6 +27,7 @@ type Case = [tool: string, args: Record<string, unknown>, command: string, paylo
 
 const cases: Case[] = [
   ['get_live_shop', {}, 'status'],
+  ['get_shop_report', {}, 'report'],
   ['list_live_inventory', { query: 'ras' }, 'inventory', { query: 'ras', limit: 35, offset: 0 }],
   ['move_item', { shopSession, inventorySnapshot, itemId: 1, destinationId: 3 }, 'move_item'],
   ['move_item', { shopSession, inventorySnapshot, itemId: 1, destinationId: 3, quantity: 2 }, 'move_item'],
@@ -43,6 +44,18 @@ const cases: Case[] = [
   ['trade_all', { ...customer, direction: 'sell', expectedPrice: 64 }, 'sell_all', { ...customer, expectedPrice: 64 }],
   ['trade_all', { ...customer, direction: 'buy', expectedPrice: 200 }, 'buy_all', { ...customer, expectedPrice: 200 }],
   ['select_customer_offer',{ ...customer, offerToken, offerId: 2 }, 'select_customer_offer'],
+  ['bargain', { ...customer, type: 'markup', percent: 25 }, 'bargain', { ...customer, bargainType: 'markup', bargainPercent: 25 }],
+  ['bargain', { ...customer, type: 'blackmail' }, 'bargain', { ...customer, bargainType: 'blackmail' }],
+  ['accept_wholesale', { ...customer, expectedPrice: 340 }, 'accept_wholesale'],
+  ['barter_action', { ...customer, action: 'next' }, 'next_barter_set', customer],
+  ['barter_action', { ...customer, action: 'previous' }, 'previous_barter_set', customer],
+  ['barter_action', { ...customer, action: 'accept' }, 'accept_barter', customer],
+  ['buy_information', { ...customer, expectedPrice: 60 }, 'buy_information'],
+  ['commissary_action', { shopSession, action: 'list' }, 'list_commissary', { shopSession }],
+  ['commissary_action', { shopSession, action: 'buy', itemId: 'nutrifruit', expectedPrice: 12 }, 'buy_commissary', { shopSession, commissaryItemId: 'nutrifruit', expectedPrice: 12 }],
+  ['commissary_action', { shopSession, action: 'redeem_food_stamps' }, 'redeem_food_stamps', { shopSession }],
+  ['commissary_action', { shopSession, action: 'redeem_lottery' }, 'redeem_lottery', { shopSession }],
+  ['continue_playing', { shopSession }, 'continue_playing'],
   ['dialogue_action', { shopSession, dialogueToken, action: 'advance' }, 'advance_dialogue', { shopSession, dialogueToken }],
   ['dialogue_action', { shopSession, dialogueToken, action: 'choose', choiceId: 2 }, 'choose_dialogue', { shopSession, dialogueToken, choiceId: 2 }],
   ['pay_rent', { shopSession, dialogueToken, expectedPrice: 230 }, 'pay_rent'],
@@ -102,6 +115,10 @@ describe('game tools', () => {
       ['wild_network_action', { shopSession, action: 'list', expectedPrice: 5 }],
       ['use_item_on_item', { shopSession, inventorySnapshot, itemId: 4, targetItemId: 4 }],
       ['start_new_game', { perkIds: ['saving', 'saving'] }],
+      ['bargain', { ...customer, type: 'discount' }],
+      ['bargain', { ...customer, type: 'threaten', percent: 10 }],
+      ['commissary_action', { shopSession, action: 'buy', itemId: 'nutrifruit' }],
+      ['commissary_action', { shopSession, action: 'list', expectedPrice: 3 }],
     ];
     for (const [name, args] of refusals) {
       const result = plan(name, args);
@@ -116,6 +133,8 @@ describe('game tools', () => {
     assert.throws(() => tool('load_save_slot').plan({ slot: 1.5 }));
     assert.throws(() => tool('load_save_slot').plan({ slot: -1 }));
     assert.throws(() => tool('start_new_game').plan({ scenarioId: '' }));
+    assert.throws(() => tool('bargain').plan({ ...customer, type: 'markup', percent: 30 }));
+    assert.throws(() => tool('bargain').plan({ ...customer, type: 'haggle', percent: 10 }));
   });
 
   it('only sends commands the C# bridge handles', async () => {
@@ -133,9 +152,10 @@ describe('game tools', () => {
   it('marks read-only and destructive tools for clients', () => {
     assert.equal(tool('get_live_shop').annotations.readOnlyHint, true);
     assert.equal(tool('list_live_inventory').annotations.readOnlyHint, true);
+    assert.equal(tool('get_shop_report').annotations.readOnlyHint, true);
     assert.equal(tool('list_save_slots').annotations.readOnlyHint, true);
     assert.equal(tool('get_new_game_options').annotations.readOnlyHint, true);
-    for (const name of ['quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket']) {
+    for (const name of ['quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket', 'bargain']) {
       assert.equal(tool(name).annotations.destructiveHint, true, name);
     }
   });

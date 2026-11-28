@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 
 namespace ProbablyStolenMcpBridge
@@ -35,11 +36,16 @@ namespace ProbablyStolenMcpBridge
     {
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ProtocolVersion = 1;
-        private const int BridgeVersion = 16;
+        private const int BridgeVersion = 17;
+        private const float CleanupIntervalSeconds = 60f;
+        private static readonly TimeSpan StaleFileAge = TimeSpan.FromMinutes(1);
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         internal ModLog Log;
         private float nextPoll;
+        private float nextCleanup;
         private string shopSession = "";
+        /// <summary>The PlayerStore the current shopSession belongs to; a different one means a different game.</summary>
+        private PlayerStore sessionStore;
         private StoreClientInstance previousCustomer;
         private string customerToken = "";
         private readonly InventoryBridge inventory = new InventoryBridge();
@@ -54,6 +60,7 @@ namespace ProbablyStolenMcpBridge
         {
             ModHook.OnGameLoadedLate += BeginShopSession;
             ModHelper.WriteModDataFileText(ModId, "bridge-version.txt", BridgeVersion.ToString());
+            CleanUpStaleFiles();
         }
 
         private void OnDisable()
@@ -65,6 +72,20 @@ namespace ProbablyStolenMcpBridge
         private void BeginShopSession()
         {
             shopSession = Guid.NewGuid().ToString("N");
+            sessionStore = PlayerStore.IsInstanceExist() ? PlayerStore.Instance : null;
+            mainMenu.LoadFinished();
+            ResetSessionState();
+        }
+
+        private void EndShopSession()
+        {
+            shopSession = "";
+            sessionStore = null;
+            ResetSessionState();
+        }
+
+        private void ResetSessionState()
+        {
             previousCustomer = null;
             customerToken = "";
             inventory.Invalidate();
@@ -86,6 +107,7 @@ namespace ProbablyStolenMcpBridge
             statusOverlay.Tick();
             if (Time.unscaledTime < nextPoll) return;
             nextPoll = Time.unscaledTime + 0.2f;
+            if (Time.unscaledTime >= nextCleanup) CleanUpStaleFiles();
 
             var files = ModHelper.ListModDataFiles(ModId);
             if (files == null) return;
@@ -103,6 +125,7 @@ namespace ProbablyStolenMcpBridge
 
         private void ProcessRequest(string file, string id)
         {
+            BridgeRequest accepted = null;
             try
             {
                 string content = ModHelper.ReadModDataFileText(ModId, file);
@@ -114,8 +137,60 @@ namespace ProbablyStolenMcpBridge
                 if (request == null || request.version != ProtocolVersion || request.id != id ||
                     request.expiresAtMs <= now || request.expiresAtMs > now + 15000) return;
 
+                accepted = request;
                 BridgeReply reply = Execute(request);
                 ModHelper.WriteModDataFileText(ModId, "response-" + id + ".json", SerializeReply(reply));
+            }
+            catch (Exception error)
+            {
+                if (Log != null) Log.Error(error);
+                if (accepted != null) WriteErrorReply(accepted, error);
+            }
+        }
+
+        /// <summary>Tells the caller a command failed inside the game instead of leaving it to time out.</summary>
+        private void WriteErrorReply(BridgeRequest request, Exception error)
+        {
+            try
+            {
+                var reply = new BridgeReply
+                {
+                    version = ProtocolVersion,
+                    id = request.id,
+                    bridgeVersion = BridgeVersion,
+                    ok = false,
+                    message = "The game hit an error while handling '" + request.command + "' (" + error.GetType().Name + ": " +
+                        error.Message + "). It may have partly happened; read the live shop before trying again.",
+                };
+                ModHelper.WriteModDataFileText(ModId, "response-" + request.id + ".json", JsonUtility.ToJson(reply));
+            }
+            catch (Exception secondError)
+            {
+                if (Log != null) Log.Error(secondError);
+            }
+        }
+
+        /// <summary>
+        /// Deletes request and reply files left behind when a caller stopped waiting (a timeout, a
+        /// cancelled call, or a server that exited). Live exchanges finish within 15 seconds.
+        /// </summary>
+        private void CleanUpStaleFiles()
+        {
+            nextCleanup = Time.unscaledTime + CleanupIntervalSeconds;
+            try
+            {
+                string folder = ModHelper.GetModDataFolder(ModId);
+                DateTime cutoff = DateTime.UtcNow - StaleFileAge;
+                foreach (string path in System.IO.Directory.GetFiles(folder))
+                {
+                    string name = Path.GetFileName(path);
+                    if (!name.StartsWith("request-", StringComparison.Ordinal) && !name.StartsWith("response-", StringComparison.Ordinal)) continue;
+                    if (!name.EndsWith(".json", StringComparison.Ordinal) && !name.EndsWith(".json.tmp", StringComparison.Ordinal)) continue;
+                    if (File.GetLastWriteTimeUtc(path) >= cutoff) continue;
+                    try { File.Delete(path); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
             }
             catch (Exception error)
             {
@@ -188,7 +263,31 @@ namespace ProbablyStolenMcpBridge
                 .Append(",\"description\":").Append(Quote(x.description)).Append(",\"cost\":").Append(x.cost)
                 .Append(",\"extraSlots\":").Append(x.extraSlots)
                 .Append(",\"incompatibleWith\":").Append(Quote(x.incompatibleWith)).Append('}'));
+            AppendRows(b, basic, "bargainOptions", reply.bargainOptions, (builder, x) => builder
+                .Append("{\"type\":").Append(Quote(x.type)).Append(",\"percents\":").Append(Ints(x.percents))
+                .Append(",\"successChance\":").Append(Ints(x.successChance)).Append(",\"leaveChance\":").Append(Ints(x.leaveChance))
+                .Append(",\"canOffer\":").Append(x.canOffer ? "true" : "false")
+                .Append(",\"offered\":").Append(x.offered ? "true" : "false").Append('}'));
+            AppendRows(b, basic, "commissaryItems", reply.commissaryItems, (builder, x) => builder
+                .Append("{\"itemId\":").Append(Quote(x.itemId)).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"price\":").Append(x.price).Append(",\"stock\":").Append(x.stock)
+                .Append(",\"canBuy\":").Append(x.canBuy ? "true" : "false").Append('}'));
+            AppendRows(b, basic, "reportEvents", reply.reportEvents, (builder, x) => builder
+                .Append("{\"name\":").Append(Quote(x.name)).Append(",\"eventId\":").Append(Quote(x.eventId))
+                .Append(",\"kind\":").Append(Quote(x.kind)).Append(",\"description\":").Append(Quote(x.description))
+                .Append(",\"priceEffects\":").Append(Quote(x.priceEffects))
+                .Append(",\"firstDay\":").Append(x.firstDay).Append(",\"lastDay\":").Append(x.lastDay).Append('}'));
+            AppendRows(b, basic, "nightlyServices", reply.nightlyServices, (builder, x) => builder
+                .Append("{\"serviceId\":").Append(Quote(x.serviceId)).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"cost\":").Append(x.cost).Append(",\"mandatory\":").Append(x.mandatory ? "true" : "false")
+                .Append(",\"selected\":").Append(x.selected ? "true" : "false")
+                .Append(",\"cooldownDays\":").Append(x.cooldownDays).Append('}'));
             return b.Append('}').ToString();
+        }
+
+        private static string Ints(int[] values)
+        {
+            return values == null ? "[]" : "[" + string.Join(",", Array.ConvertAll(values, v => v.ToString())) + "]";
         }
 
         private static void AppendRows<T>(System.Text.StringBuilder builder, string basic, string field, T[] rows,
@@ -210,18 +309,22 @@ namespace ProbablyStolenMcpBridge
             bool atMainMenu = menu != null && menu.isActiveAndEnabled;
             PlayerStore store = !atMainMenu && EmporiumEntry.Instance != null && PlayerStore.IsInstanceExist() ? PlayerStore.Instance : null;
             var reply = new BridgeReply { version = ProtocolVersion, id = request.id, bridgeVersion = BridgeVersion, atMainMenu = atMainMenu };
+            // A session belongs to one PlayerStore. The main menu ends it, and a different store
+            // (a game started or loaded from the game's own menus, or a brand-new game, which does
+            // not raise OnGameLoadedLate) starts a fresh one.
+            if (atMainMenu) { if (shopSession.Length > 0) EndShopSession(); }
+            else if (store != null && !ReferenceEquals(store, sessionStore)) BeginShopSession();
+            reply.gameLoading = store == null && mainMenu.IsLoading(menu, atMainMenu);
             if (MenuBridge.Handles(request.command))
             {
-                if (mainMenu.Act(request, reply, menu, atMainMenu)) shopSession = "";
+                if (mainMenu.Act(request, reply, menu, atMainMenu)) EndShopSession();
                 return reply;
             }
-            // A brand-new game does not raise OnGameLoadedLate, so start the session
-            // the first time a request sees a live shop without one.
-            if (store != null && shopSession.Length == 0) BeginShopSession();
             if (store == null || shopSession.Length == 0)
             {
                 reply.ok = request.command == "status";
-                reply.message = "Load a shop in Probably Stolen before sending game actions.";
+                reply.message = reply.gameLoading ? "The game is loading. Read the live shop again in a few seconds."
+                    : "Load a shop in Probably Stolen before sending game actions.";
                 return reply;
             }
 
@@ -229,6 +332,11 @@ namespace ProbablyStolenMcpBridge
             if (request.command == "status")
             {
                 reply.ok = true;
+                return reply;
+            }
+            if (request.command == "report")
+            {
+                ReportBridge.Fill(reply, store);
                 return reply;
             }
             if (request.command == "inventory")
@@ -246,6 +354,9 @@ namespace ProbablyStolenMcpBridge
 
             if (reply.outingInTransit && request.command != "quit_game" && request.command != "set_game_status")
             { reply.message = "Wait for the outing transition to finish."; return reply; }
+            if (reply.runEnded && request.command != "quit_game" && request.command != "set_game_status" &&
+                request.command != "return_to_menu" && request.command != "continue_playing")
+            { reply.message = "The run has ended (" + reply.endingId + "). Use continue_playing or return_to_main_menu."; return reply; }
 
             switch (request.command)
             {
@@ -263,12 +374,41 @@ namespace ProbablyStolenMcpBridge
                     reply.message = "Game exit requested; unsaved changes will be lost.";
                     break;
                 case "return_to_menu":
-                    if (!reply.canReturnToMenu)
-                    { reply.message = "The game is not on its ending screen."; return reply; }
-                    GameOverUIManager.Instance.GoToMainMenu();
-                    reply.ok = true;
-                    reply.message = "Requested returning to the main menu. Check the live shop before loading another save.";
+                    reply.ok = RunEndBridge.ReturnToMenu(reply);
                     return reply;
+
+                case "continue_playing":
+                    if (!RunEndBridge.ContinuePlaying(reply)) return reply;
+                    break;
+
+                case "bargain":
+                    if (!DealBridge.Bargain(request, reply, store, customerToken)) return reply;
+                    inventory.Invalidate();
+                    break;
+
+                case "accept_wholesale":
+                    if (!DealBridge.AcceptWholesale(request, reply, store, customerToken)) return reply;
+                    inventory.Invalidate();
+                    break;
+
+                case "next_barter_set":
+                case "previous_barter_set":
+                case "accept_barter":
+                    if (!DealBridge.BarterAction(request, reply, customerToken)) return reply;
+                    inventory.Invalidate();
+                    break;
+
+                case "buy_information":
+                    if (!DealBridge.BuyInformation(request, reply, customerToken)) return reply;
+                    break;
+
+                case "list_commissary":
+                case "buy_commissary":
+                case "redeem_food_stamps":
+                case "redeem_lottery":
+                    if (!CommissaryBridge.Act(request, reply, store)) return reply;
+                    if (request.command != "list_commissary") inventory.Invalidate();
+                    break;
                 case "close_report":
                     if (AdvCalendarUIManager.Instance == null) { reply.message = "Calendar is not available."; return reply; }
                     AdvCalendarUIManager.Instance.CloseUI();
@@ -472,8 +612,9 @@ namespace ProbablyStolenMcpBridge
             GunBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
             TradeBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
             PhoneBridge.FillStatus(reply, store);
-            var ending = GameOverUIManager.Instance;
-            reply.canReturnToMenu = ending != null && ending.uiPanel != null && ending.uiPanel.activeInHierarchy;
+            DealBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
+            CommissaryBridge.FillStatus(reply, store);
+            RunEndBridge.FillStatus(reply);
             reply.statusText = statusOverlay.Message;
             reply.statusVisible = statusOverlay.IsVisible;
             reply.canSleep = reply.shopState == "CLOSED" && reply.outingLocation.Length == 0 &&
@@ -516,6 +657,9 @@ namespace ProbablyStolenMcpBridge
         public bool skipIntro;
         public bool endless;
         public string[] perkIds;
+        public string bargainType;
+        public int bargainPercent;
+        public string commissaryItemId;
     }
 
     [Serializable]
@@ -646,5 +790,46 @@ namespace ProbablyStolenMcpBridge
         public bool perksAllowed;
         public int maxPerkPoints;
         public int basePerkCount;
+        public bool gameLoading;
+        public bool reportOpen;
+        public long totalWealth;
+        public int storeAttractiveness;
+        public int trashAttractivenessPenalty;
+        public string landlordNotice;
+        public string propertyNotice;
+        public string activePerks;
+        public ReportEventRow[] reportEvents;
+        public ReportServiceRow[] nightlyServices;
+        public string customerWants;
+        public string customerRefuses;
+        public string customerRestrictions;
+        public string customerAttractedBy;
+        public bool bargainAvailable;
+        public string bargainBlockReason;
+        public BargainRow[] bargainOptions;
+        public string bargainOutcome;
+        public bool wholesaleAvailable;
+        public int wholesalePrice;
+        public int wholesaleDiscount;
+        public bool canAcceptWholesale;
+        public bool barterActive;
+        public string barterText;
+        public string barterWants;
+        public string barterItems;
+        public int barterSet;
+        public int barterSetCount;
+        public bool barterAcceptable;
+        public bool canCycleBarter;
+        public bool canAcceptBarter;
+        public bool infoDealerActive;
+        public int infoPrice;
+        public bool canBuyInformation;
+        public int commissaryTokens;
+        public CommissaryItemRow[] commissaryItems;
+        public bool runEnded;
+        public string endingId;
+        public string endingReason;
+        public string endingDescription;
+        public bool canContinuePlaying;
     }
 }

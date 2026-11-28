@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createBridgeClient, maxTimeoutMs } from '../src/bridge-client.ts';
+import { minimumBridgeVersion } from '../src/version.ts';
 import { makeBridgeDirectory, startFakeGame } from './helpers/fake-game.ts';
 
 describe('bridge client', () => {
@@ -13,7 +14,7 @@ describe('bridge client', () => {
       const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
       const reply = await client.send('move_item', { itemId: 4, destinationId: 9 });
 
-      assert.deepEqual(reply, { ok: true, message: 'ran move_item', day: 3 });
+      assert.deepEqual(reply, { ok: true, message: 'ran move_item', day: 3, bridgeVersion: minimumBridgeVersion });
       const [request] = game.requests;
       assert.ok(request);
       assert.equal(request.version, 1);
@@ -112,9 +113,9 @@ describe('bridge client', () => {
       const responsePath = join(directory, `response-${id}.json`);
       await writeFile(responsePath, '{"version":1,"id":');
       await delay(50);
-      await writeFile(responsePath, JSON.stringify({ version: 1, id, ok: true }));
+      await writeFile(responsePath, JSON.stringify({ version: 1, id, bridgeVersion: minimumBridgeVersion, ok: true }));
 
-      assert.deepEqual(await pending, { ok: true });
+      assert.deepEqual(await pending, { ok: true, bridgeVersion: minimumBridgeVersion });
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -145,6 +146,48 @@ describe('bridge client', () => {
     try {
       const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
       await assert.rejects(client.send('fish_tank_action', {}), /older bridge/);
+    } finally {
+      await game.stop();
+    }
+  });
+
+  it('refuses a bridge older than the server needs', async () => {
+    const game = await startFakeGame(() => ({ ok: true, bridgeVersion: minimumBridgeVersion - 1 }));
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+      await assert.rejects(client.send('status', {}), new RegExp(`bridge version ${String(minimumBridgeVersion - 1)}.*needs bridge version ${String(minimumBridgeVersion)}`));
+    } finally {
+      await game.stop();
+    }
+  });
+
+  it('refuses a reply that does not report its bridge version', async () => {
+    const game = await startFakeGame(() => ({ ok: true, bridgeVersion: undefined }));
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+      await assert.rejects(client.send('status', {}), /older bridge.*-Install/);
+    } finally {
+      await game.stop();
+    }
+  });
+
+  it('accepts a newer bridge', async () => {
+    const game = await startFakeGame(() => ({ ok: true, bridgeVersion: minimumBridgeVersion + 5 }));
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+      assert.equal((await client.send('status', {})).ok, true);
+    } finally {
+      await game.stop();
+    }
+  });
+
+  it('passes on an error reported by the game instead of timing out', async () => {
+    const game = await startFakeGame(() => ({ ok: false, message: "The game hit an error while handling 'sleep' (NullReferenceException: x)." }));
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5, timeoutMs: 2_000 });
+      const reply = await client.send('sleep', {});
+      assert.equal(reply.ok, false);
+      assert.match(String(reply.message), /NullReferenceException/);
     } finally {
       await game.stop();
     }

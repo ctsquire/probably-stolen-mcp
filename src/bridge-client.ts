@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { errorCode } from './errors.ts';
-import { protocolVersion } from './version.ts';
+import { minimumBridgeVersion, protocolVersion } from './version.ts';
 
 export const bridgeId = 'probably_stolen_mcp_bridge';
 
@@ -13,7 +13,11 @@ export const bridgeId = 'probably_stolen_mcp_bridge';
 export const maxTimeoutMs = 15_000;
 
 /** Commands that only read state; a missing reply to these means the bridge is not running. */
-const readCommands = new Set(['status', 'inventory', 'list_saves', 'new_game_options']);
+const readCommands = new Set(['status', 'inventory', 'list_saves', 'new_game_options', 'list_commissary', 'report']);
+
+const outdatedBridge = (found: string): string =>
+  `The running game has ${found}, but this server needs bridge version ${String(minimumBridgeVersion)} or newer. ` +
+  'Close the game, run game-bridge\\build.ps1 -GameDirectory <game folder> -Install, and start the game again.';
 
 /**
  * Errors worth retrying while waiting for a reply: the file does not exist yet, or (on Windows)
@@ -25,6 +29,7 @@ const replySchema = z.looseObject({
   version: z.literal(protocolVersion),
   id: z.string(),
   ok: z.boolean(),
+  bridgeVersion: z.number().optional(),
 });
 
 export type BridgeReply = { ok: boolean } & Record<string, unknown>;
@@ -67,9 +72,11 @@ async function readReply(path: string, id: string): Promise<BridgeReply | undefi
   const parsed = replySchema.safeParse(json);
   if (!parsed.success) throw new Error('The game returned a response this server does not understand.');
   if (parsed.data.id !== id) throw new Error('The game returned an unrelated response.');
-  if (parsed.data.message === 'Unknown game action.') {
-    throw new Error('The running game has an older bridge. Restart Probably Stolen and check that the updated bridge is enabled.');
+  const { bridgeVersion } = parsed.data;
+  if (bridgeVersion === undefined || bridgeVersion < minimumBridgeVersion) {
+    throw new Error(outdatedBridge(bridgeVersion === undefined ? 'an older bridge' : `bridge version ${String(bridgeVersion)}`));
   }
+  if (parsed.data.message === 'Unknown game action.') throw new Error(outdatedBridge('an older bridge'));
 
   const fields = Object.entries(parsed.data).filter(([key]) => key !== 'version' && key !== 'id');
   return { ...Object.fromEntries(fields), ok: parsed.data.ok };
