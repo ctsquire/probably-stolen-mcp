@@ -391,7 +391,7 @@ namespace ProbablyStolenMcpBridge
             if (reply.outingInTransit && request.command != "quit_game" && request.command != "set_game_status")
             { reply.message = "Wait for the outing transition to finish."; return reply; }
             if (reply.runEnded && request.command != "quit_game" && request.command != "set_game_status" &&
-                request.command != "return_to_menu" && request.command != "continue_playing")
+                request.command != "return_to_menu" && request.command != "continue_playing" && request.command != "exit_to_menu")
             { reply.message = "The run has ended (" + reply.endingId + "). Use continue_playing or return_to_main_menu."; return reply; }
 
             switch (request.command)
@@ -412,6 +412,18 @@ namespace ProbablyStolenMcpBridge
                 case "return_to_menu":
                     reply.ok = RunEndBridge.ReturnToMenu(reply);
                     return reply;
+
+                case "exit_to_menu":
+                {
+                    // The pause menu's Main Menu button. Progress since the last save (sleeping saves) is dropped.
+                    var ui = StoreUIManager.Instance;
+                    if (ui == null || ui.escapeUIManager == null)
+                    { reply.message = "The pause menu is unavailable."; return reply; }
+                    ui.escapeUIManager.OnMainMenu();
+                    reply.ok = true;
+                    reply.message = "Leaving for the main menu; anything since the last save is discarded. Read the live shop until atMainMenu is true.";
+                    return reply;
+                }
 
                 case "continue_playing":
                     if (!RunEndBridge.ContinuePlaying(reply)) return reply;
