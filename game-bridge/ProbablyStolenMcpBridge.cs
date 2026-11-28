@@ -792,6 +792,7 @@ namespace ProbablyStolenMcpBridge
         public int basePerkCount;
         public bool gameLoading;
         public bool reportOpen;
+        public string nightlyReport;
         public long totalWealth;
         public int storeAttractiveness;
         public int trashAttractivenessPenalty;

@@ -58,7 +58,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_shop_report',
     title: 'Read the shop report',
-    description: 'Read what the morning report tablet shows: known events for the next two weeks with their days and price effects on item types (reportEvents), the Landlord\'s rent notice and the buyout price notice, total wealth, store attractiveness and the trash penalty, Commissary tokens, active starting perks, and the nightly services charged when sleeping (nightlyServices). reportOpen says whether the tablet is on screen; close it with shop_day_action close_report.',
+    description: 'Read what the morning report tablet shows: the Nightly Report (nightlyReport: what happened overnight, such as burglaries, unpaid services or missed customers, followed by the morning reminders), known events for the next two weeks with their days and price effects on item types (reportEvents), the Landlord\'s rent notice and the buyout price notice, total wealth, store attractiveness and the trash penalty, Commissary tokens, active starting perks, and the nightly services charged when sleeping (nightlyServices). reportOpen says whether the tablet is on screen; close it with shop_day_action close_report.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('report'),

@@ -29,11 +29,39 @@ namespace ProbablyStolenMcpBridge
                     if (perk != null) perks.Add(perk.GetLocalizedDisplayName());
             reply.activePerks = string.Join(", ", perks.ToArray());
 
+            reply.nightlyReport = NightlyReport();
             reply.reportEvents = Events();
             reply.nightlyServices = Services(store);
             reply.ok = true;
             reply.message = reply.reportEvents.Length == 0 ? "No known events in the next two weeks." :
                 "Listed " + reply.reportEvents.Length + " known event(s) for the next two weeks.";
+        }
+
+        /// <summary>
+        /// The Nightly Report tab: what happened overnight, then the morning reminders. The game
+        /// clears PlayerStore.nightLogs once it renders them, so read the rendered lines.
+        /// </summary>
+        private static string NightlyReport()
+        {
+            var lines = new List<string>();
+            var morning = StartOfDayUIManager.Instance;
+            if (morning == null) return "";
+            if (morning.contentGroupObject != null)
+                foreach (var text in morning.contentGroupObject.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
+                    AddLine(lines, text == null ? null : text.text);
+            if (morning.rentReminder != null && morning.rentReminder.activeSelf && morning.rentReminderTMP != null)
+                AddLine(lines, morning.rentReminderTMP.text);
+            if (morning.displayCaseReminder != null && morning.displayCaseReminder.activeSelf)
+                foreach (var text in morning.displayCaseReminder.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
+                    AddLine(lines, text == null ? null : text.text);
+            return string.Join("\n", lines.ToArray());
+        }
+
+        private static void AddLine(List<string> lines, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            string plain = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "").Trim().TrimStart('-').Trim();
+            if (plain.Length > 0) lines.Add(plain);
         }
 
         private static string LandlordNotice(PlayerStore store)
