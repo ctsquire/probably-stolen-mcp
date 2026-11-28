@@ -49,7 +49,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_live_shop',
     title: 'Read the live Probably Stolen shop',
-    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, customer offers and trades, security actions, and after-hours status.',
+    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, customer offers and trades, custom gun orders, security actions, and after-hours status.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('status'),
@@ -58,7 +58,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'list_live_inventory',
     title: 'List owned items and containers in the live game',
-    description: 'At the shop, read inventory, counters, display case, and owned storage. At the Dumping Ground, read ground loot, pockets, and backpack storage. Search by item name, identifier, or container. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
+    description: 'At the shop, read inventory, counters, display case, and owned storage. At the Dumping Ground, read ground loot, pockets, and backpack storage. Search by item name, identifier, or container. Guns and gun mods include their stats in details. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
     inputSchema: {
       query: z.string().trim().min(1).max(160).optional(),
       limit: z.int().min(1).max(100).default(35),
@@ -97,6 +97,31 @@ export const gameTools: GameTool[] = [
     plan: args => args.itemId === args.targetItemId
       ? { error: 'Choose two different items.' }
       : send('use_item_on_item', args),
+  }),
+
+  defineTool({
+    name: 'fit_gun_mod',
+    title: 'Fit a gun mod to a gun',
+    description: 'Fit an owned gun mod (sight, laser, suppressor, magazine, springs, and so on) into the first free compatible slot of a gun, as if dragging it onto the gun\'s mod window. Works on your own guns and on a customer\'s gun left for a service order. Inventory rows show each gun\'s current stats and each mod\'s slot and stat changes in details. To take a mod off, move it to the shop inventory with move_item. Read the inventory again afterwards because item IDs change. Only call this tool when the user requests gameplay.',
+    inputSchema: {
+      shopSession: token,
+      inventorySnapshot: token,
+      itemId: rowId,
+      targetItemId: rowId,
+    },
+    annotations: action,
+    plan: args => args.itemId === args.targetItemId
+      ? { error: 'Choose a mod and a different gun.' }
+      : send('fit_gun_mod', args),
+  }),
+
+  defineTool({
+    name: 'deliver_gun_order',
+    title: 'Deliver a custom gun order',
+    description: 'For a customer with a custom gun order (gunOrderActive in get_live_shop), hand over the gun on the scale (back counter) or, for a service order, the customer\'s gun on the counter. gunOrderRequirements lists mandatory and bonus stat targets with the gun\'s current values. Deliver when canDeliverGunOrder is true, passing the current customerToken and gunOrderReward as expectedPrice. Refresh afterwards: the customer may stay to buy ammo, a melee weapon, or munitions.',
+    inputSchema: { shopSession: token, customerToken: token, expectedPrice: price },
+    annotations: action,
+    plan: args => send('deliver_gun_order', args),
   }),
 
   defineTool({
@@ -219,6 +244,15 @@ export const gameTools: GameTool[] = [
     inputSchema: { shopSession: token, customerToken: token, direction: z.enum(['buy', 'sell']), expectedPrice: price },
     annotations: action,
     plan: ({ direction, ...args }) => send(direction === 'buy' ? 'buy_negotiated' : 'sell_negotiated', args),
+  }),
+
+  defineTool({
+    name: 'trade_all',
+    title: 'Sell or buy everything on the scale at once',
+    description: 'Use the negotiation panel\'s Sell All or Buy All button. To sell, first move the items to the Back counter (the scale); get_live_shop then shows sellAllValue (the total for items this customer will buy), customerBudget, and canSellAll; pass sellAllValue as expectedPrice. If a single item is refused, notBuyingReason says why. To buy, every item the customer is offering is moved onto the scale and bought together if the total is at most expectedPrice (the most you will pay) and your cash; the reply reports buyAllTotal either way. Refresh afterwards.',
+    inputSchema: { shopSession: token, customerToken: token, direction: z.enum(['buy', 'sell']), expectedPrice: price },
+    annotations: action,
+    plan: ({ direction, ...args }) => send(direction === 'buy' ? 'buy_all' : 'sell_all', args),
   }),
 
   defineTool({
