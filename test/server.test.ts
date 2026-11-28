@@ -9,6 +9,7 @@ import { createBridgeClient } from '../src/bridge-client.ts';
 import { gameTools } from '../src/game-tools.ts';
 import { openInstall } from '../src/install.ts';
 import { createServer } from '../src/server.ts';
+import { minimumBridgeVersion } from '../src/version.ts';
 import type { Wiki } from '../src/wiki.ts';
 import { startFakeGame, type FakeGame } from './helpers/fake-game.ts';
 
@@ -52,7 +53,7 @@ describe('MCP server', () => {
 
   it('sends a validated game command through the bridge', async () => {
     const result = await client.callTool({ name: 'shop_day_action', arguments: { shopSession, action: 'open_shop' } });
-    assert.deepEqual(result.structuredContent, { ok: true, command: 'open_shop' });
+    assert.deepEqual(result.structuredContent, { ok: true, command: 'open_shop', bridgeVersion: minimumBridgeVersion });
     assert.equal(result.isError, undefined);
     assert.equal(game.requests.at(-1)?.shopSession, shopSession);
   });
@@ -60,7 +61,7 @@ describe('MCP server', () => {
   it('marks refusals from the game as errors', async () => {
     const result = await client.callTool({ name: 'call_next_customer', arguments: { shopSession } });
     assert.equal(result.isError, true);
-    assert.deepEqual(result.structuredContent, { ok: false, message: 'The counter is busy.' });
+    assert.deepEqual(result.structuredContent, { ok: false, message: 'The counter is busy.', bridgeVersion: minimumBridgeVersion });
   });
 
   it('refuses inconsistent arguments without contacting the game', async () => {

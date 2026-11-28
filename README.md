@@ -9,11 +9,12 @@ A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://sto
 | `get_install_info` | Checks the configured game folder, finds Steam, and reports where achievement definitions will be read from. |
 | `list_achievements` | Reads achievement definitions from Steam’s local cache. Set `includeHidden` to `true` to allow hidden entries. |
 | `get_live_shop` | Reads day, credits, customer, available actions, and after-hours status, including departure blockers and search risks. |
+| `get_shop_report` | Reads the morning report tablet: upcoming events and their price effects, rent and buyout notices, wealth, attractiveness, perks, and nightly service costs. |
 | `call_next_customer` | Calls a customer when the game allows it. Requires the active shop token from `get_live_shop`. |
 | `dismiss_current_customer` | Dismisses the customer at the counter. Requires the shop and customer tokens from `get_live_shop`. |
 | `report_current_customer` | Uses the counter alarm on the current customer. An optional reason checks for stolen goods or serious contraband first. |
 | `shotgun_action` | Equips, fires, or holsters the shop shotgun. Equipping and firing require the current customer token. |
-| `list_live_inventory` | Lists owned shop items and containers, or ground loot, pockets, and backpack storage at the Dumping Ground. |
+| `list_live_inventory` | Lists owned shop items and containers, or the ground, pockets, and backpack storage at the Dumping Ground or the Commissary. |
 | `move_item` | Moves a whole item stack or a specified quantity to a different listed container when a legal slot is available. |
 | `use_item_on_item` | Uses one owned item on another, like dropping it onto that item: pours a water jug into a tank, cuts a fish with a blade, or fits an upgrade part. |
 | `scratch_ticket` | Scratches all panels of an owned Scratcher Ticket at the shop or Dumping Ground and cashes in a win unless told not to. |
@@ -23,6 +24,10 @@ A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://sto
 | `complete_trade` | Completes the currently negotiated purchase or sale, guarded by customer token and expected price. |
 | `trade_all` | Sells everything on the scale that the customer will buy, or buys everything a seller offers, with the negotiation panel's Sell All and Buy All buttons. |
 | `select_customer_offer` | Moves a seller’s offered item to the scale or selects an item already on the scale. |
+| `bargain` | Offers a discount or markup, demands a discount, blackmails, or threatens an Aug through the Bargain window, reporting the game’s success and walk-out chances. |
+| `accept_wholesale` | Buys a seller’s whole offer at their wholesale discount. |
+| `barter_action` | Shows a bartering customer’s other offers, or accepts the barter once the items they want are on the scale. |
+| `buy_information` | Pays an information dealer their quoted price. |
 | `dialogue_action` | Advances the current line or selects a displayed response. |
 | `pay_rent` | Selects the Landlord’s pay-rent response at the quoted amount. |
 | `buy_property` | Selects the Landlord’s buyout response at the quoted price. |
@@ -30,6 +35,7 @@ A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://sto
 | `wild_network_action` | Lists available upgrades, buys at the quoted price, or closes Wild’s Network. |
 | `select_outing_backpack` | Selects an owned backpack to equip on departure. |
 | `afterhours_action` | Visits the Dumping Ground, the Commissary, or Dr. Jackson. It also searches once at the Dumping Ground or returns to the shop. |
+| `commissary_action` | At the Commissary, lists the stock, buys with tokens, redeems food stamps, or cashes in winning lottery tickets. |
 | `fish_tank_action` | Inspects, opens, or closes an owned aquaculture system and reports water, power, live stock, and storage slot IDs. |
 | `set_game_status` | Shows a short progress message at the top center of the screen. It clears automatically or when passed empty text. |
 | `list_save_slots` | Lists saved games from the main menu, most recent first, with slot number, name, day, and credits. |
@@ -37,17 +43,18 @@ A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://sto
 | `get_new_game_options` | Lists the starting scenarios, difficulties, and starting perks that a new game can use. |
 | `start_new_game` | Starts a new game from the main menu in a fresh save slot, choosing a scenario, difficulty, perks, and intro and endless options. |
 | `return_to_main_menu` | Returns from the game's ending screen to the main menu. |
+| `continue_playing` | Keeps playing the same run after an ending that allows it, such as buying the shop. |
 | `quit_game` | Exits the loaded game on explicit request. Changes since the last save are discarded. |
 
 Wiki tools need internet access and may describe a different game build. Achievement results describe unlock requirements and contain no player progress.
 
 Achievements come from the schema Steam caches at `<Steam>\appcache\stats\UserGameStatsSchema_4348910.bin`. Steam downloads it the first time you launch the game through Steam. The server finds Steam through the registry and the usual install folders; set `STEAM_DIR` if yours is elsewhere. If the schema is missing, it falls back to a `steam_settings\achievements.json` file in the game folder when one exists.
 
-Use the included version 16 bridge for the current tool set. `get_live_shop` reports the running version. Replace the installed bridge DLL and restart the game after upgrading.
+This server needs bridge version 17 or newer. `get_live_shop` reports the running version, and every live tool refuses an older bridge with instructions to update it.
 
 ## Enable live controls
 
-1. Put `manifest.xml` and `ProbablyStolenMcpBridge.dll` from `game-bridge` into `Mods\ProbablyStolenMcpBridge` under the game install. The included DLL was tested with the Windows build that reports version `0.46D`. Rebuild against your local game assemblies if the APIs differ.
+1. Close the game and build the bridge against your installed game with `.\game-bridge\build.ps1 -GameDirectory $gameDir -Install` (see [Develop](#develop)). This compiles `game-bridge\bin\ProbablyStolenMcpBridge.dll` and copies it with `manifest.xml` into `Mods\ProbablyStolenMcpBridge` under the game install. It was tested with the Windows build that reports version `0.46D`.
 2. In the game, open **Mods** and enable **Probably Stolen MCP Bridge**, then restart the game. This uses the normal [mod activation flow](https://github.com/dragonpan2/probably-stolen-modding#run-the-game-and-activate-the-mod).
 3. Load a shop and start a new Codex chat so it picks up the new MCP tools. Ask it to read the live shop. To try an action, ask it to call the next customer when the counter is ready.
 
@@ -84,7 +91,19 @@ When a customer's `customerIntent` is `GUNSMITH`, `get_live_shop` shows the orde
 
 ## Sell or buy several items at once
 
-To sell, move the items to the **Back counter**. `get_live_shop` reports `sellAllValue`, `customerBudget`, and `canSellAll`; call `trade_all` with `sell` and `sellAllValue`. When a single item is refused, `notBuyingReason` gives the game's reason. To buy a seller's whole offer, call `trade_all` with `buy` and the most you will pay as `expectedPrice`; the reply reports `buyAllTotal` if the total is higher.
+For a buying customer, `customerWants` lists the item types they buy and `customerRefuses` the types they turn down, as the negotiation panel's Interests and Restrictions rows do. `customerRestrictions` adds rules such as wanting variety or refusing contraband, and `customerAttractedBy` names the item or type that brought them in. To sell, move the items to the **Back counter**. `get_live_shop` reports `sellAllValue`, `customerBudget`, and `canSellAll`; call `trade_all` with `sell` and `sellAllValue`. When a single item is refused, `notBuyingReason` gives the game's reason. To buy a seller's whole offer, call `trade_all` with `buy` and the most you will pay as `expectedPrice`; the reply reports `buyAllTotal` if the total is higher.
+
+## Bargain
+
+When `bargainAvailable` is true, `bargainOptions` lists the bargains the game offers this customer, each with its `percents` and, for each percent, the game’s `successChance` and `leaveChance`. A discount (when selling) or a buying markup (when buying) is always accepted and improves reputation gain. A markup or a buying discount can be refused or make the customer walk out. Blackmail works only on wanted customers and threaten only on Augs; both cost reputation when used on anyone else. Each bargain can be tried once per customer. Call `bargain`, read `bargainOutcome`, advance the reply with `dialogue_action`, then trade at the new negotiated price. `bargainBlockReason` explains when bargaining is unavailable, for example before the game introduces it.
+
+## Wholesale, barter, and information dealers
+
+A seller offering a wholesale deal sets `wholesaleAvailable`, `wholesalePrice`, and `wholesaleDiscount`; accept it with `accept_wholesale`. A bartering customer sets `barterActive`: `barterText` and `barterItems` describe the offer and `barterWants` what they want in exchange. Use `barter_action` with `next` or `previous` to see their other offers, move the wanted items to the **Back counter**, and `accept` once `canAcceptBarter` is true. An information dealer sets `infoDealerActive` and `infoPrice`; pay with `buy_information` and advance the dialogue to hear it.
+
+## Shop at the Commissary
+
+At the Commissary, `commissaryTokens` shows your redeemed food-stamp tokens. `commissary_action` lists the stock, redeems the food stamps you own, buys an item at its listed token price, or cashes in winning lottery tickets for credits. Purchases land on **After-hours / Ground**: move them into a pocket or your backpack before returning to the shop.
 
 ## Use the alarm or shotgun
 
@@ -99,6 +118,10 @@ Read `dialogueChannel`, `dialogueLine`, and `dialogueChoices` in `get_live_shop`
 `rentAmount`, `daysUntilRent`, and mortgage status come from the loaded save. On a rent visit, advance the Landlord’s dialogue until `canPayRentNow` or `canBuyProperty` is true. Send the exact amount shown in `get_live_shop`. For a Loan Shark visit, use the responses the game displays. A buyout is complete when the game sets `propertyPaid`.
 
 Use `phone_action` to list answering contacts and dial a number. After calling Joe Wild’s assistant on `8376`, choose the response for browsing services. Once the Network is open, `wild_network_action` returns its upgrade list and prices. Purchases spend Wild’s favor first and pay any remainder in credits.
+
+## End a run
+
+When a run ends, `get_live_shop` sets `runEnded` with the game’s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `continue_playing` to keep going or `return_to_main_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.
 
 ## Connect to Codex
 
@@ -157,10 +180,10 @@ The server is written in TypeScript (`src/`) with strict compiler settings, lint
 | `src/wiki.ts` | Wiki search and page parsing. |
 | `src/install.ts` | Local install and achievement lookups. |
 
-Rebuild the game mod on Windows from your installed game assemblies. Run the following from the repository root with `$gameDir` set as above.
+Build the game mod on Windows from your installed game assemblies. Run the following from the repository root with `$gameDir` set as above. The DLL goes to `game-bridge\bin`, which git ignores. `-Install` also copies it and `manifest.xml` into the game’s `Mods` folder, and refuses while the game is running.
 
 ```powershell
-.\game-bridge\build.ps1 -GameDirectory $gameDir
+.\game-bridge\build.ps1 -GameDirectory $gameDir -Install
 ```
 
 Change dependencies in `package.json`, then run **Update lockfile** from the repository's Actions tab to refresh `package-lock.json`.

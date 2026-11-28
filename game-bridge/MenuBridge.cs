@@ -16,9 +16,33 @@ namespace ProbablyStolenMcpBridge
         private const int MaxPerkPoints = 3;
         private const int BasePerkCount = 4;
         private const int MaxSaveRows = 50;
-        private const float StartCooldownSeconds = 30f;
+        /// <summary>A start that leaves the same menu up for this long has failed.</summary>
+        private const float MenuStillUpSeconds = 10f;
+        /// <summary>The longest a scene change into a shop is reported as loading.</summary>
+        private const float LoadingSeconds = 60f;
 
         private float startRequestedAt = -1f;
+        private MainMenuUIController startMenu;
+
+        /// <summary>
+        /// Whether a start or load requested through the bridge is still in progress. At the main
+        /// menu that only holds while the menu the request was sent from is still up and briefly;
+        /// a different menu means the game already left and came back.
+        /// </summary>
+        public bool IsLoading(MainMenuUIController menu, bool atMainMenu)
+        {
+            if (startRequestedAt < 0f) return false;
+            float elapsed = Time.unscaledTime - startRequestedAt;
+            if (atMainMenu) return ReferenceEquals(menu, startMenu) && elapsed < MenuStillUpSeconds;
+            return elapsed < LoadingSeconds;
+        }
+
+        /// <summary>Called once the requested game has a live shop.</summary>
+        public void LoadFinished()
+        {
+            startRequestedAt = -1f;
+            startMenu = null;
+        }
 
         public static bool Handles(string command)
         {
@@ -37,13 +61,18 @@ namespace ProbablyStolenMcpBridge
             if (request.command == "list_saves") { ListSaves(reply); return false; }
             if (request.command == "new_game_options") { ListOptions(reply); return false; }
 
-            if (startRequestedAt >= 0f && Time.unscaledTime - startRequestedAt < StartCooldownSeconds)
+            if (IsLoading(menu, true))
             {
                 reply.message = "A game is already loading. Wait for get_live_shop to report a loaded shop.";
                 return false;
             }
             bool started = request.command == "new_game" ? StartNew(request, reply, menu) : LoadSlot(request, reply, menu);
-            if (started) startRequestedAt = Time.unscaledTime;
+            if (started)
+            {
+                startRequestedAt = Time.unscaledTime;
+                startMenu = menu;
+                reply.gameLoading = true;
+            }
             return started;
         }
 

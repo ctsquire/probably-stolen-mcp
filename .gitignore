@@ -4,3 +4,4 @@ dist/
 .env.*
 *.es3
 *.log
+game-bridge/bin/

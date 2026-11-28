@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
+import { minimumBridgeVersion } from '../../src/version.ts';
 
 export type GameRequest = Record<string, unknown>;
 
@@ -23,7 +24,10 @@ export function makeBridgeDirectory(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'probably-stolen-mcp-'));
 }
 
-/** Imitates the in-game bridge: consumes request files and writes response files. */
+/**
+ * Imitates the in-game bridge: consumes request files and writes response files. Replies report
+ * the minimum supported bridge version unless the responder sets its own `bridgeVersion`.
+ */
 export async function startFakeGame(respond: Responder = () => ({ ok: true })): Promise<FakeGame> {
   const directory = await makeBridgeDirectory();
   const requests: GameRequest[] = [];
@@ -40,7 +44,7 @@ export async function startFakeGame(respond: Responder = () => ({ ok: true })): 
         requests.push(request);
         const reply = respond(request);
         if (reply) {
-          await writeFile(join(directory, `response-${id}.json`), JSON.stringify({ version: 1, id, ...reply }));
+          await writeFile(join(directory, `response-${id}.json`), JSON.stringify({ version: 1, id, bridgeVersion: minimumBridgeVersion, ...reply }));
         }
       }
       await delay(5);

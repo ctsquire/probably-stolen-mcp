@@ -88,6 +88,10 @@ namespace ProbablyStolenMcpBridge
         internal static void FillStatus(BridgeReply reply, PlayerStore store, StoreClient customer, bool counterReady)
         {
             reply.gunOrderRequirements = new GunOrderRow[0];
+            reply.gunOrderActive = false;
+            reply.gunOrderAccepted = false;
+            reply.canDeliverGunOrder = false;
+            reply.gunOrderReward = 0;
             var order = customer == null ? null : customer.gunOrderData;
             if (order == null || customer.clientIntent != StoreClient.ClientIntent.GUNSMITH) return;
 

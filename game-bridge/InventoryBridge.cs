@@ -70,7 +70,7 @@ namespace ProbablyStolenMcpBridge
                 return;
             }
 
-            if ((ModHelper.IsOutsideStore() && ModHelper.GetCurrentAfterhourLocationId() != AfterhoursBridge.DumpingGround) ||
+            if (!AfterhoursBridge.InventoryReachable() ||
                 store.lockAllFlag > 0 || store.lockAllInventoryFlag > 0 ||
                 (ItemMouseDragHandler.current != null && ItemMouseDragHandler.current.IsDraggingItem))
             {
@@ -140,7 +140,7 @@ namespace ProbablyStolenMcpBridge
                 return;
             }
 
-            if ((ModHelper.IsOutsideStore() && ModHelper.GetCurrentAfterhourLocationId() != AfterhoursBridge.DumpingGround) ||
+            if (!AfterhoursBridge.InventoryReachable() ||
                 store.lockAllFlag > 0 || store.lockAllInventoryFlag > 0 ||
                 (ItemMouseDragHandler.current != null && ItemMouseDragHandler.current.IsDraggingItem))
             {
@@ -242,7 +242,7 @@ namespace ProbablyStolenMcpBridge
                 return;
             }
 
-            if ((ModHelper.IsOutsideStore() && ModHelper.GetCurrentAfterhourLocationId() != AfterhoursBridge.DumpingGround) ||
+            if (!AfterhoursBridge.InventoryReachable() ||
                 store.lockAllFlag > 0 || store.lockAllInventoryFlag > 0 ||
                 (ItemMouseDragHandler.current != null && ItemMouseDragHandler.current.IsDraggingItem))
             {
@@ -405,7 +405,7 @@ namespace ProbablyStolenMcpBridge
 
             if (ModHelper.IsOutsideStore())
             {
-                if (ModHelper.GetCurrentAfterhourLocationId() == AfterhoursBridge.DumpingGround)
+                if (AfterhoursBridge.HasGround(ModHelper.GetCurrentAfterhourLocationId()))
                     AddRoot(inventory, entry.afterhourWindow, "After-hours", entry);
                 return inventory;
             }
