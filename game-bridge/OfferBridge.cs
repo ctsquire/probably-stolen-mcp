@@ -20,7 +20,9 @@ namespace ProbablyStolenMcpBridge
         {
             var entry = EmporiumEntry.Instance;
             var offers = new List<Offer>();
-            if (counterReady && customer != null && customer.IsClientSelling() && entry != null &&
+            bool offering = customer != null &&
+                (customer.IsClientSelling() || customer.clientIntent == StoreClient.ClientIntent.APPRAISAL_SERVICE);
+            if (counterReady && offering && entry != null &&
                 entry.frontInvinvElement != null && entry.backInvinvElement != null)
             {
                 foreach (var item in entry.GetAllNonOwnedItem())
@@ -50,9 +52,20 @@ namespace ProbablyStolenMcpBridge
                     quantity = offer.Quantity,
                     location = onScale ? "scale" : "front_counter",
                     selected = selected,
-                    canSelect = canSelect && (onScale || offer.Item.MayRemove())
+                    canSelect = canSelect && (onScale || offer.Item.MayRemove()),
+                    price = offer.Item.GetNegociatedValue(),
+                    inspectable = ItemKnowledgeBridge.IsInspectable(offer.Item),
+                    details = ItemKnowledgeBridge.Tooltip(offer.Item)
                 };
             }
+        }
+
+        /// <summary>The offered item named by the request's offerToken and offerId, if still current.</summary>
+        internal GameItem Find(BridgeRequest request, BridgeReply reply)
+        {
+            if (reply.offerToken.Length == 0 || request.offerToken != reply.offerToken || request.customerToken != reply.customerToken ||
+                request.offerId < 1 || request.offerId > previous.Count) return null;
+            return previous[request.offerId - 1].Item;
         }
 
         internal bool Select(BridgeRequest request, BridgeReply reply, PlayerStore store)
@@ -118,5 +131,8 @@ namespace ProbablyStolenMcpBridge
         public string location;
         public bool selected;
         public bool canSelect;
+        public long price;
+        public bool inspectable;
+        public string details;
     }
 }

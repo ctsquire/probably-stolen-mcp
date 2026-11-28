@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -25,9 +28,15 @@ describe('MCP server', () => {
   let client: Client;
 
   before(async () => {
-    game = await startFakeGame(request => (
-      request.command === 'call_next' ? { ok: false, message: 'The counter is busy.' } : { ok: true, command: request.command }
-    ));
+    game = await startFakeGame(request => {
+      if (request.command === 'call_next') return { ok: false, message: 'The counter is busy.' };
+      if (request.command === 'capture_screen') {
+        const screenshotFile = `screenshot-${String(request.id)}.jpg`;
+        writeFileSync(join(game.directory, screenshotFile), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+        return { ok: true, screenshotFile };
+      }
+      return { ok: true, command: request.command };
+    });
     const server = createServer({
       install: openInstall({ findSteam: () => Promise.resolve(undefined) }),
       wiki,
@@ -56,6 +65,17 @@ describe('MCP server', () => {
     assert.deepEqual(result.structuredContent, { ok: true, command: 'open_shop', bridgeVersion: minimumBridgeVersion });
     assert.equal(result.isError, undefined);
     assert.equal(game.requests.at(-1)?.shopSession, shopSession);
+  });
+
+  it('returns a screenshot from the game as an image and deletes the file', async () => {
+    const result = await client.callTool({ name: 'capture_screen', arguments: {} });
+    const content = z.array(z.object({ type: z.string(), data: z.string(), mimeType: z.string() })).parse(result.content);
+    const [image] = content;
+    assert.ok(image);
+    assert.equal(image.type, 'image');
+    assert.equal(image.mimeType, 'image/jpeg');
+    assert.equal(image.data, Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64'));
+    assert.deepEqual((await readdir(game.directory)).filter(file => file.startsWith('screenshot-')), []);
   });
 
   it('marks refusals from the game as errors', async () => {

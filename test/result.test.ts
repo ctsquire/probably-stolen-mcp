@@ -2,15 +2,25 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { toolResult } from '../src/result.ts';
+import { compactReply, toolResult } from '../src/result.ts';
 import { serverVersion } from '../src/version.ts';
 
 describe('tool results', () => {
-  it('returns data as text and structured content', () => {
+  it('returns data as compact text and structured content', () => {
     const data = { ok: true, day: 4 };
     assert.deepEqual(toolResult(data), {
-      content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+      content: [{ type: 'text', text: '{"ok":true,"day":4}' }],
       structuredContent: data,
+    });
+  });
+
+  it('drops empty and false fields from game replies but keeps ok and numbers', () => {
+    const reply = {
+      ok: false, credits: 0, customerBudget: -1, hasCustomer: false, customerName: '', offers: [],
+      rows: [{ offerId: 1, selected: false, name: 'Puice' }], nested: { a: '', b: 3 },
+    };
+    assert.deepEqual(compactReply(reply), {
+      ok: false, credits: 0, customerBudget: -1, rows: [{ offerId: 1, name: 'Puice' }], nested: { b: 3 },
     });
   });
 

@@ -6,13 +6,13 @@ namespace ProbablyStolenMcpBridge
     {
         internal const string DumpingGround = "dumping_ground";
         private const string Commissary = "commissary";
-        private const string Doctor = "dr_jackson";
+        internal const string Doctor = "dr_jackson";
         private float transitionUntil;
 
         /// <summary>Outings whose after-hours ground and pockets the inventory tools can reach.</summary>
         internal static bool HasGround(string locationId)
         {
-            return locationId == DumpingGround || locationId == CommissaryBridge.LocationId;
+            return locationId == DumpingGround || locationId == CommissaryBridge.LocationId || locationId == Doctor;
         }
 
         /// <summary>True inside the shop, or at an outing whose ground and pockets the inventory tools can reach.</summary>
@@ -112,7 +112,8 @@ namespace ProbablyStolenMcpBridge
 
                 case "return_to_shop":
                     if (!reply.canReturnToShop) { reply.message = "The game is not ready to return to the shop."; return false; }
-                    if (reply.groundStacks != request.leaveGroundCount)
+                    // Leaving Dr. Jackson's moves ground items to the Back counter, so nothing is lost there.
+                    if (reply.outingLocation != Doctor && reply.groundStacks != request.leaveGroundCount)
                     { reply.message = "Pack the ground loot first, or explicitly confirm the current number of stacks to leave behind."; return false; }
                     var confirmation = GenericConfirmationUIManager.Instance;
                     if (reply.groundStacks > 0 && confirmation == null)
