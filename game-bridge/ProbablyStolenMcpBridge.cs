@@ -739,6 +739,8 @@ namespace ProbablyStolenMcpBridge
             ShopToolsBridge.FillStatus(reply, store);
             CommissaryBridge.FillStatus(reply, store);
             RunEndBridge.FillStatus(reply);
+            var calendar = AdvCalendarUIManager.Instance;
+            reply.reportOpen = calendar != null && calendar.UIPanel != null && calendar.UIPanel.activeSelf;
             if (reply.runEnded)
             {
                 // Nothing at the counter can be used on the ending screen.

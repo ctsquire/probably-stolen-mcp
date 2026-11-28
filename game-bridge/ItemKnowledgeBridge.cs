@@ -313,6 +313,48 @@ namespace ProbablyStolenMcpBridge
                 parts.Add("Model: " + Str(item, "INJECTOR_MODEL"));
                 parts.Add("Serial: " + Str(item, "INJECTOR_SERIAL"));
             }
+            if (item.IsTag("PLASMA_CELL_TAG"))
+            {
+                parts.Add("Colour: " + Words(Str(item, "PLASMA_COLOR")));
+                var casing = new List<string>();
+                foreach (string tag in new[] { "PLASMA_CASING_CONDITION_CRACK", "PLASMA_CASING_CONDITION_WEAR", "PLASMA_CASING_CONDITION_UNCOVERED", "PLASMA_CASING_CONDITION_REINFORCED" })
+                {
+                    string value = Words(Str(item, tag));
+                    if (value.Length > 0 && value != "none") casing.Add(value);
+                }
+                parts.Add("Casing: " + (casing.Count == 0 ? "no marks" : string.Join(", ", casing.ToArray())));
+                parts.Add("Seal: " + Words(Str(item, "PLASMA_SEAL")));
+            }
+            if (item.IsTag("HAND_TAG"))
+            {
+                parts.Add("Material: " + Words(Str(item, "HAND_MATERIAL")));
+                parts.Add("Condition: " + Words(Str(item, "HAND_CONDITION")));
+                string marking = Str(item, "HAND_INTERFACE_MARKING") == "SYMBOL" ? " (symbol marking)" : " (full marking)";
+                parts.Add("Interface: " + Words(Str(item, "HAND_INTERFACE")) + marking);
+                var addons = new List<string>();
+                if (Str(item, "HAND_ADDON_ARMORED") == "ARMORED") addons.Add("armoured");
+                if (Str(item, "HAND_ADDON_BLADED") == "BLADED") addons.Add("bladed");
+                parts.Add("Add-ons: " + (addons.Count == 0 ? "none" : string.Join(", ", addons.ToArray())));
+            }
+            if (item.IsTag("BERRY_TAG"))
+            {
+                int condition = Int(item, "BERRY_CONDITION_INT");
+                int variant = Int(item, "BERRY_VISUAL_VARIANT_INT");
+                string look = condition == -2 ? "moldy" : condition == -1 ? (variant == 2 ? "overripe" : "underripe") : condition == 2 ? "small" : "normal";
+                parts.Add("Berry: " + look);
+            }
+            if (item.IsTag("RIBWICH_TAG"))
+            {
+                parts.Add("Meat: " + (Int(item, "RIBWICH_MEAT_TAG") == 1 ? "double (no top bun or pickles)" : "single"));
+                parts.Add(Part("Bun", Int(item, "RIBWICH_BUN_TAG")));
+                parts.Add(Part("Wrap", Int(item, "RIBWICH_WRAP_TAG")));
+                parts.Add(Part("Pickles", Int(item, "RIBWICH_PICKLES_TAG")));
+                parts.Add(Part("Davre logo", Int(item, "RIBWICH_DAVRE_LOGO_TAG")));
+                parts.Add(Part("Ribwich logo", Int(item, "RIBWICH_RIBWICH_LOGO_TAG")));
+                parts.Add("Barcode: " + (Int(item, "RIBWICH_PRODUCTION_TAG") == 0 ? "printed, " : "not printed, ") +
+                    "production " + Int(item, "RIBWICH_PRODUCTION_MONTH_TAG") + "/" + Int(item, "RIBWICH_PRODUCTION_YEAR_TAG"));
+                parts.Add("Facility stamp: " + (Int(item, "RIBWICH_FACILITY_TAG") == 0 ? "shown" : "missing") + ", #" + Int(item, "RIBWICH_FACILITY_NUMBER_TAG"));
+            }
             if (parts.Count == 0) parts.Add("See the item's details; this close-up has nothing to compare.");
             return string.Join("\n", parts.ToArray());
         }
@@ -322,6 +364,12 @@ namespace ProbablyStolenMcpBridge
             if (variant == -1) return name + ": none";
             if (variant == 0) return name + ": standard design";
             return name + ": variant " + variant + " (differs from the standard design)";
+        }
+
+        /// <summary>A tag's visual descriptor in plain words: GOLD_PLATED becomes "gold plated", empty becomes "none".</summary>
+        private static string Words(string value)
+        {
+            return string.IsNullOrEmpty(value) ? "none" : value.Replace('_', ' ').ToLowerInvariant();
         }
 
         private static int Int(GameItem item, string tag)
