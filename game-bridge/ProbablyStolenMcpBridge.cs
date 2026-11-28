@@ -196,6 +196,9 @@ namespace ProbablyStolenMcpBridge
                 reply.ok = true; reply.message = "Requested loading the save slot.";
                 return reply;
             }
+            // A brand-new game does not raise OnGameLoadedLate, so start the session
+            // the first time a request sees a live shop without one.
+            if (store != null && shopSession.Length == 0) BeginShopSession();
             if (store == null || shopSession.Length == 0)
             {
                 reply.ok = request.command == "status";
