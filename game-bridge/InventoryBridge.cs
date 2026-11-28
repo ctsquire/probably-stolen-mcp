@@ -129,11 +129,11 @@ namespace ProbablyStolenMcpBridge
         }
 
         /// <summary>
-        /// Uses one owned item on another, the way the game does when the player drops an item onto
+        /// Uses an owned item on an inventory item or customer offer, the way the game does when the player drops an item onto
         /// another item: pouring a water jug into the RAS water tank, cutting a fish with a blade,
         /// fitting scrap metal to a machine, and so on. Mirrors ItemMouseDragHandler.EndDrag.
         /// </summary>
-        internal void UseOn(BridgeRequest request, BridgeReply reply, PlayerStore store)
+        internal void UseOn(BridgeRequest request, BridgeReply reply, PlayerStore store, OfferBridge offers)
         {
             if (snapshot == null || request.inventorySnapshot != snapshot.Token)
             {
@@ -150,15 +150,19 @@ namespace ProbablyStolenMcpBridge
             }
 
             var source = snapshot.Items.Find(entry => entry.Id == request.itemId);
+            bool fromOffer = !string.IsNullOrEmpty(request.offerToken);
             var target = snapshot.Items.Find(entry => entry.Id == request.targetItemId);
-            if (source == null || target == null || ReferenceEquals(source.Item, target.Item))
+            var subject = fromOffer ? offers.Find(request, reply) : target == null ? null : target.Item;
+            if (fromOffer && (subject == null || request.targetItemId != 0))
+            { reply.message = "Choose one current customer offer from the live shop."; return; }
+            if (source == null || subject == null || ReferenceEquals(source.Item, subject))
             {
                 reply.message = "Choose two different items from the live inventory.";
                 return;
             }
 
             var live = Capture();
-            if (!IsStillPresent(live, source) || !IsStillPresent(live, target))
+            if (!IsStillPresent(live, source) || (!fromOffer && !IsStillPresent(live, target)))
             {
                 Invalidate();
                 reply.message = "One of the items changed. Read the live inventory again.";
@@ -166,12 +170,11 @@ namespace ProbablyStolenMcpBridge
             }
 
             var tool = source.Item;
-            var subject = target.Item;
             reply.itemName = source.Name;
-            reply.destinationName = target.Name;
+            reply.destinationName = subject.GetDisplayName(true);
             if (!tool.MayTarget(subject) || !tool.CanTarget(subject))
             {
-                reply.message = "The game does not allow using " + source.Name + " on " + target.Name + " right now.";
+                reply.message = "The game does not allow using " + source.Name + " on " + reply.destinationName + " right now.";
                 return;
             }
 
@@ -181,7 +184,7 @@ namespace ProbablyStolenMcpBridge
             if (behaviours != null) behaviours.Target(tool, subject);
             if (tool.MayTarget(subject) && tool.CanTarget(subject)) tool.Target(subject);
             reply.ok = true;
-            reply.message = "Used " + source.Name + " on " + target.Name + ". Read the live inventory or tank to check the result.";
+            reply.message = "Used " + source.Name + " on " + reply.destinationName + ". Read the live inventory or tank to check the result.";
         }
 
         /// <summary>
@@ -436,6 +439,7 @@ namespace ProbablyStolenMcpBridge
             if (entry.vendingFountainElement != null && entry.vendingFountainElement.childItem != null)
                 AddRoot(inventory, entry.vendingFountainWindow, "Water fountain");
             if (entry.trashcan != null) AddRoot(inventory, entry.trashcan, "Trash can");
+            AddRoot(inventory, entry.docInvWindow, "Document holder");
             return inventory;
         }
 

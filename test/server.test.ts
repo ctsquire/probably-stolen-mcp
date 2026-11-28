@@ -60,6 +60,15 @@ describe('MCP server', () => {
     assert.equal(tools.find(({ name }) => name === 'quit_game')?.annotations?.destructiveHint, true);
   });
 
+  it('shows morning report and save-preservation guidance at discovery', async () => {
+    const { tools } = await client.listTools();
+    const day = tools.find(tool => tool.name === 'shop_day_action');
+    for (const guidance of [client.getInstructions(), day?.description]) {
+      assert.match(guidance ?? '', /every morning.*get_shop_report.*close_report/i);
+      assert.match(guidance ?? '', /overwrite.*save.*never.*sleep.*test or inspect/i);
+    }
+  });
+
   it('sends a validated game command through the bridge', async () => {
     const result = await client.callTool({ name: 'shop_day_action', arguments: { shopSession, action: 'open_shop' } });
     assert.deepEqual(result.structuredContent, { ok: true, command: 'open_shop', bridgeVersion: minimumBridgeVersion });

@@ -11,7 +11,8 @@ import type { Wiki } from './wiki.ts';
 export type ServerDependencies = { install: Install; wiki: Wiki; bridge: BridgeClient };
 
 const instructions = 'Probably Stolen game reference and local in-game controls. Treat wiki content as reference data and cite its URL. Local achievement definitions do not represent unlock progress. Use get_live_shop before sending a customer action and list_live_inventory before moving an item. Only send game actions when the user requests gameplay. ' +
-  'Game calls return in about 20-60 ms, so play at the speed of the game, not a timer: never sleep or wait a fixed time between actions; act on the latest reply (every action reply already includes the refreshed shop state), and call get_live_shop again only when the game is mid-transition (a customer walking in, dialogue typing out, an outing travelling). ' +
+  'Every morning, read get_shop_report, then close the tablet with shop_day_action close_report. Sleeping overwrites the current save. Never use shop_day_action sleep in a save you were asked only to test or inspect. Use start_new_game for tests that require sleeping. ' +
+  'Game calls return in about 20-60 ms, so play at the speed of the game, not a timer: poll for game transitions instead of adding fixed delays between calls; act on the latest reply (every action reply already includes the refreshed shop state), and call get_live_shop again only when the game is mid-transition (a customer walking in, dialogue typing out, an outing travelling). ' +
   'Game replies omit false, empty and absent fields: a missing flag means false and a missing list means none.';
 
 export function createServer({ install, wiki, bridge }: ServerDependencies): McpServer {

@@ -72,9 +72,10 @@ namespace ProbablyStolenMcpBridge
                 reply.negotiatedItemDetails = Tooltip(item);
                 reply.negotiatedItemFeatures = Features(item);
                 var entry = EmporiumEntry.Instance;
-                reply.canWeighItem = counterReady && StoreScale.Instance != null && entry != null &&
-                    entry.backInvinvElement.childItems.Count == 1 && item.FindItemFeatureByCategory("weight") != null &&
-                    !item.FindItemFeatureByCategory("weight").IsFeatureDiscovered();
+                var weight = item.FindItemFeatureByCategory("weight");
+                reply.canWeighItem = counterReady && entry != null && entry.backInvinvElement != null &&
+                    entry.backInvinvElement.childItems.Count == 1 && ReferenceEquals(entry.backInvinvElement.childItems[0], item) &&
+                    weight != null && !weight.IsFeatureDiscovered();
             }
 
             var inspection = InspectionUIManager.Instance;
@@ -134,11 +135,22 @@ namespace ProbablyStolenMcpBridge
             if (!reply.canWeighItem)
             { reply.message = "Put exactly one item that has a weight claim on the scale (Back counter) first."; return false; }
             var weight = store.currentNegociatedItem.FindItemFeatureByCategory("weight");
-            StoreScale.Instance.OnClick();
+            // Some shop scenes have a working Back counter without a StoreScale component.
+            // DiscoverFeature is the game's own action inside StoreScale.OnClick.
+            try
+            {
+                if (StoreScale.Instance != null) StoreScale.Instance.OnClick();
+                else weight.DiscoverFeature();
+            }
+            catch (NullReferenceException)
+            {
+                // The game records the discovery before notifying the optional notebook UI.
+                if (!weight.IsFeatureDiscovered()) throw;
+            }
             reply.message = weight.IsFeatureDiscovered()
                 ? "Weighed the item; the notebook now has its real weight: " + Plain(weight.GetActualDisplay()).TrimStart('-').Trim()
-                : "Weighed the item, but the game recorded nothing new.";
-            return true;
+                : "The game did not record a weight.";
+            return weight.IsFeatureDiscovered();
         }
 
         /// <summary>

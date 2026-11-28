@@ -36,7 +36,7 @@ namespace ProbablyStolenMcpBridge
     {
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ProtocolVersion = 1;
-        private const int BridgeVersion = 19;
+        private const int BridgeVersion = 20;
         private const float CleanupIntervalSeconds = 60f;
         private static readonly TimeSpan StaleFileAge = TimeSpan.FromMinutes(1);
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -615,7 +615,7 @@ namespace ProbablyStolenMcpBridge
                     return reply;
 
                 case "use_item_on_item":
-                    inventory.UseOn(request, reply, store);
+                    inventory.UseOn(request, reply, store, offers);
                     if (reply.ok) FillShopState(reply, store);
                     return reply;
 
@@ -1000,6 +1000,7 @@ namespace ProbablyStolenMcpBridge
         public bool barterActive;
         public string barterText;
         public string barterWants;
+        public string barterItemPlacedResponse;
         public string barterItems;
         public int barterSet;
         public int barterSetCount;
