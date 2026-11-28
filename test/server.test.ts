@@ -29,6 +29,7 @@ describe('MCP server', () => {
 
   before(async () => {
     game = await startFakeGame(request => {
+      if (request.command === 'status' || request.command === 'report') return { ok: true, shopSession, reportOpen: true };
       if (request.command === 'call_next') return { ok: false, message: 'The counter is busy.' };
       if (request.command === 'capture_screen') {
         const screenshotFile = `screenshot-${String(request.id)}.jpg`;
@@ -67,6 +68,20 @@ describe('MCP server', () => {
       assert.match(guidance ?? '', /every morning.*get_shop_report.*close_report/i);
       assert.match(guidance ?? '', /overwrite.*save.*never.*sleep.*test or inspect/i);
     }
+  });
+
+  it('points to the report and then the dismissal action without calling the game on its own', async () => {
+    const status = await client.callTool({ name: 'get_live_shop', arguments: {} });
+    assert.deepEqual(status.structuredContent, {
+      ok: true, bridgeVersion: minimumBridgeVersion, shopSession, reportOpen: true,
+      actionHints: [{ tool: 'get_shop_report', reason: 'Read the open report, then close it with shop_day_action using close_report.' }],
+    });
+    const report = await client.callTool({ name: 'get_shop_report', arguments: {} });
+    assert.deepEqual(report.structuredContent, {
+      ok: true, bridgeVersion: minimumBridgeVersion, shopSession, reportOpen: true,
+      actionHints: [{ tool: 'shop_day_action', action: 'close_report', reason: 'Dismiss the tablet after reading the report.' }],
+    });
+    assert.deepEqual(game.requests.slice(-2).map(request => request.command), ['status', 'report']);
   });
 
   it('sends a validated game command through the bridge', async () => {

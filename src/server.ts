@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { actionHints } from './action-hints.ts';
 import type { BridgeClient } from './bridge-client.ts';
 import { gameTools } from './game-tools.ts';
 import type { Install } from './install.ts';
@@ -12,7 +13,8 @@ export type ServerDependencies = { install: Install; wiki: Wiki; bridge: BridgeC
 
 const instructions = 'Probably Stolen game reference and local in-game controls. Treat wiki content as reference data and cite its URL. Local achievement definitions do not represent unlock progress. Use get_live_shop before sending a customer action and list_live_inventory before moving an item. Only send game actions when the user requests gameplay. ' +
   'Every morning, read get_shop_report, then close the tablet with shop_day_action close_report. Sleeping overwrites the current save. Never use shop_day_action sleep in a save you were asked only to test or inspect. Use start_new_game for tests that require sleeping. ' +
-  'Game calls return in about 20-60 ms, so play at the speed of the game, not a timer: poll for game transitions instead of adding fixed delays between calls; act on the latest reply (every action reply already includes the refreshed shop state), and call get_live_shop again only when the game is mid-transition (a customer walking in, dialogue typing out, an outing travelling). ' +
+  'Game calls return in about 20-60 ms, so play at the speed of the game, not a timer: poll for game transitions instead of adding fixed delays between calls; use the latest reliable shop state, and refresh with get_live_shop when an action may have left the state stale or the game is mid-transition. ' +
+  'Live replies may include actionHints naming tools for the current situation. Choose only what fits the user\'s request, and take tokens and IDs from the latest relevant reply. ' +
   'Game replies omit false, empty and absent fields: a missing flag means false and a missing list means none.';
 
 export function createServer({ install, wiki, bridge }: ServerDependencies): McpServer {
@@ -59,7 +61,10 @@ export function createServer({ install, wiki, bridge }: ServerDependencies): Mcp
       const plan = tool.plan(args);
       if ('error' in plan) return toolResult({ ok: false, message: plan.error });
       const reply = await bridge.send(plan.command, plan.payload, signal);
-      if (!tool.returnsImage || !reply.ok || typeof reply.screenshotFile !== 'string') return toolResult(compactReply(reply));
+      if (!tool.returnsImage || !reply.ok || typeof reply.screenshotFile !== 'string') {
+        const hints = actionHints(tool.name, reply);
+        return toolResult(compactReply(hints.length ? { ...reply, actionHints: hints } : reply));
+      }
       const image = await readScreenshot(bridge.directory, reply.screenshotFile, signal);
       return { content: [{ type: 'image', data: image.toString('base64'), mimeType: 'image/jpeg' }] };
     });
