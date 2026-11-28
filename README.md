@@ -29,7 +29,10 @@ A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://sto
 | `afterhours_action` | Visits the Dumping Ground, the Commissary, or Dr. Jackson. It also searches once at the Dumping Ground or returns to the shop. |
 | `fish_tank_action` | Inspects, opens, or closes an owned aquaculture system and reports water, power, live stock, and storage slot IDs. |
 | `set_game_status` | Shows a short progress message at the top center of the screen. It clears automatically or when passed empty text. |
-| `load_save_slot` | Loads an existing slot from the main menu. |
+| `list_save_slots` | Lists saved games from the main menu, most recent first, with slot number, name, day, and credits. |
+| `load_save_slot` | Loads a slot from `list_save_slots` from the main menu. |
+| `get_new_game_options` | Lists the starting scenarios, difficulties, and starting perks that a new game can use. |
+| `start_new_game` | Starts a new game from the main menu in a fresh save slot, choosing a scenario, difficulty, perks, and intro and endless options. |
 | `return_to_main_menu` | Returns from the game's ending screen to the main menu. |
 | `quit_game` | Exits the loaded game on explicit request. Changes since the last save are discarded. |
 

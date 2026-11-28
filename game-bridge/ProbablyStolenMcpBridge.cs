@@ -35,7 +35,7 @@ namespace ProbablyStolenMcpBridge
     {
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ProtocolVersion = 1;
-        private const int BridgeVersion = 13;
+        private const int BridgeVersion = 14;
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         internal ModLog Log;
         private float nextPoll;
@@ -48,6 +48,7 @@ namespace ProbablyStolenMcpBridge
         private readonly SecurityBridge security = new SecurityBridge();
         private readonly DialogueBridge dialogue = new DialogueBridge();
         private readonly OfferBridge offers = new OfferBridge();
+        private readonly MenuBridge mainMenu = new MenuBridge();
 
         private void OnEnable()
         {
@@ -163,6 +164,24 @@ namespace ProbablyStolenMcpBridge
                 .Append(",\"description\":").Append(Quote(x.description)).Append(",\"price\":").Append(x.price)
                 .Append(",\"unlocked\":").Append(x.unlocked ? "true" : "false")
                 .Append(",\"canPurchase\":").Append(x.canPurchase ? "true" : "false").Append('}'));
+            AppendRows(b, basic, "saveSlots", reply.saveSlots, (builder, x) => builder
+                .Append("{\"slot\":").Append(x.slot).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"scenarioId\":").Append(Quote(x.scenarioId)).Append(",\"day\":").Append(x.day)
+                .Append(",\"credits\":").Append(x.credits).Append(",\"lastSaved\":").Append(Quote(x.lastSaved))
+                .Append(",\"version\":").Append(Quote(x.version)).Append(",\"fileExists\":").Append(x.fileExists ? "true" : "false").Append('}'));
+            AppendRows(b, basic, "scenarios", reply.scenarios, (builder, x) => builder
+                .Append("{\"scenarioId\":").Append(Quote(x.scenarioId)).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"tag\":").Append(Quote(x.tag)).Append(",\"canStart\":").Append(x.canStart ? "true" : "false")
+                .Append(",\"skipsIntro\":").Append(x.skipsIntro ? "true" : "false")
+                .Append(",\"modded\":").Append(x.modded ? "true" : "false").Append('}'));
+            AppendRows(b, basic, "difficulties", reply.difficulties, (builder, x) => builder
+                .Append("{\"difficultyId\":").Append(Quote(x.difficultyId)).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"summary\":").Append(Quote(x.summary)).Append('}'));
+            AppendRows(b, basic, "perks", reply.perks, (builder, x) => builder
+                .Append("{\"perkId\":").Append(Quote(x.perkId)).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"description\":").Append(Quote(x.description)).Append(",\"cost\":").Append(x.cost)
+                .Append(",\"extraSlots\":").Append(x.extraSlots)
+                .Append(",\"incompatibleWith\":").Append(Quote(x.incompatibleWith)).Append('}'));
             return b.Append('}').ToString();
         }
 
@@ -184,16 +203,10 @@ namespace ProbablyStolenMcpBridge
             var menu = MainMenuUIController.Instance;
             bool atMainMenu = menu != null && menu.isActiveAndEnabled;
             PlayerStore store = !atMainMenu && EmporiumEntry.Instance != null && PlayerStore.IsInstanceExist() ? PlayerStore.Instance : null;
-            var reply = new BridgeReply { version = ProtocolVersion, id = request.id, bridgeVersion = BridgeVersion };
-            if (request.command == "load_slot")
+            var reply = new BridgeReply { version = ProtocolVersion, id = request.id, bridgeVersion = BridgeVersion, atMainMenu = atMainMenu };
+            if (MenuBridge.Handles(request.command))
             {
-                if (!atMainMenu || request.slot < 0 || request.slot > 99 || SaveUIManager.GetPreview(request.slot) == null)
-                { reply.message = "That save slot cannot be loaded from the current game state."; return reply; }
-                NewGameData.Instance.saveSlot = request.slot;
-                NewGameData.Instance.saveFile = null;
-                shopSession = "";
-                menu.StartNewGameClick();
-                reply.ok = true; reply.message = "Requested loading the save slot.";
+                if (mainMenu.Act(request, reply, menu, atMainMenu)) shopSession = "";
                 return reply;
             }
             // A brand-new game does not raise OnGameLoadedLate, so start the session
@@ -469,6 +482,11 @@ namespace ProbablyStolenMcpBridge
         public int offerId;
         public long phoneNumber;
         public string upgradeId;
+        public string scenarioId;
+        public string difficultyId;
+        public bool skipIntro;
+        public bool endless;
+        public string[] perkIds;
     }
 
     [Serializable]
@@ -575,5 +593,13 @@ namespace ProbablyStolenMcpBridge
         public bool wildNetworkOpen;
         public int wildFavor;
         public WildUpgradeRow[] wildUpgrades;
+        public bool atMainMenu;
+        public SaveSlotRow[] saveSlots;
+        public ScenarioRow[] scenarios;
+        public DifficultyRow[] difficulties;
+        public PerkRow[] perks;
+        public bool perksAllowed;
+        public int maxPerkPoints;
+        public int basePerkCount;
     }
 }

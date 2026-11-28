@@ -297,12 +297,47 @@ export const gameTools: GameTool[] = [
   }),
 
   defineTool({
+    name: 'list_save_slots',
+    title: 'List Probably Stolen saves',
+    description: 'From the main menu, list saved games, most recent first, with slot number, name, starting scenario, day, credits, last-saved time, and game version. Use a slot number with load_save_slot.',
+    inputSchema: {},
+    annotations: readOnly,
+    plan: () => send('list_saves'),
+  }),
+
+  defineTool({
     name: 'load_save_slot',
     title: 'Load a game save slot',
-    description: 'Load an existing save slot from the main menu. Specify a known slot number; the game must be on the main menu and not already in a shop.',
-    inputSchema: { slot: z.int().min(0).max(99) },
+    description: 'Load a saved game from the main menu. Take the slot number from list_save_slots. Then poll get_live_shop until it reports a loaded shop. Only call this tool when the user requests gameplay.',
+    inputSchema: { slot: z.int().min(0).max(1_000_000) },
     annotations: action,
     plan: args => send('load_slot', args),
+  }),
+
+  defineTool({
+    name: 'get_new_game_options',
+    title: 'Read the new-game choices',
+    description: 'From the main menu, list starting scenarios (with canStart), difficulties, and starting perks with their point costs, extra slots, and incompatibilities. perksAllowed is false until the first run is complete.',
+    inputSchema: {},
+    annotations: readOnly,
+    plan: () => send('new_game_options'),
+  }),
+
+  defineTool({
+    name: 'start_new_game',
+    title: 'Start a new Probably Stolen game',
+    description: 'From the main menu, start a new game in a fresh save slot without touching existing saves. Defaults to the apprentice (Generalist) scenario on normal difficulty with no perks. Read get_new_game_options for valid scenario, difficulty, and perk IDs. Perk costs must total at most 3. Then poll get_live_shop until it reports a loaded shop. Only call this tool when the user requests gameplay.',
+    inputSchema: {
+      scenarioId: z.string().trim().min(1).max(80).default('apprentice'),
+      difficultyId: z.string().trim().min(1).max(80).default('normal'),
+      skipIntro: z.boolean().default(false),
+      endless: z.boolean().default(false),
+      perkIds: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+    },
+    annotations: action,
+    plan: args => new Set(args.perkIds).size === args.perkIds.length
+      ? send('new_game', args)
+      : { error: 'List each perk only once.' },
   }),
 
   defineTool({

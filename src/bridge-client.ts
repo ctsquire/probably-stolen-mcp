@@ -13,7 +13,7 @@ export const bridgeId = 'probably_stolen_mcp_bridge';
 export const maxTimeoutMs = 15_000;
 
 /** Commands that only read state; a missing reply to these means the bridge is not running. */
-const readCommands = new Set(['status', 'inventory']);
+const readCommands = new Set(['status', 'inventory', 'list_saves', 'new_game_options']);
 
 /**
  * Errors worth retrying while waiting for a reply: the file does not exist yet, or (on Windows)
