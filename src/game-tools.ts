@@ -51,7 +51,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_live_shop',
     title: 'Read the live Probably Stolen shop',
-    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers with their price and tooltip details, the item being negotiated (negotiatedItemDetails, negotiatedItemFeatures with tablet claims and notebook discoveries, canWeighItem), the open close-up inspection, trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders, security actions, after-hours status, and the run ending (runEnded, endingId, endingReason, canContinuePlaying). While a game is starting, gameLoading is true.',
+    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers with their price and tooltip details, the item being negotiated (negotiatedItemDetails, negotiatedItemFeatures with tablet claims and notebook discoveries, canWeighItem), the open close-up inspection, trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders, security actions, after-hours status, and the run ending (runEnded, endingId, endingReason, canContinuePlaying). While a game is starting, gameLoading is true. actionHints names relevant tools and actions for the current interaction when guidance is available.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('status'),
