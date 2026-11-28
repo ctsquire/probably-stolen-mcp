@@ -75,6 +75,8 @@ This server needs bridge version 20 or newer. `get_live_shop` reports the runnin
 
 You can turn off live controls from the game's **Mods** menu. The bridge operates inside the game and uses its own mod data folder for short-lived requests and replies.
 
+`get_live_shop` and selected tool replies can include `actionHints`. Each hint gives a tool name, any required action selector, and a short reason. For example, shop status points to `get_shop_report` when the tablet is open, then the report reply points to `shop_day_action` with `close_report`. Use the latest tokens and IDs and choose the action that fits the request.
+
 To try an item transfer, ask Codex to list your live inventory. Then name an item and where it should go, such as â€œMove one water filter to the front counter.â€ The game picks a legal slot in the destination. The tool returns the number of units it moved. Read the inventory again before each move because item and container IDs belong to the latest inventory snapshot.
 
 ## Scavenge after closing
