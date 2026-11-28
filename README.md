@@ -18,9 +18,9 @@ A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https:
 | `shotgun_action` | Equips, fires, or holsters the shop shotgun. Equipping and firing require the current customer token. |
 | `list_live_inventory` | Lists owned shop items and containers, or the ground, pockets, and backpack storage at the Dumping Ground or the Commissary. |
 | `move_item` | Moves a whole item stack or a specified quantity to a different listed container when a legal slot is available. |
-| `use_item_on_item` | Uses one owned item on another, like dropping it onto that item: pours a water jug into a tank, cuts a fish with a blade, or fits an upgrade part. |
+| `use_item_on_item` | Uses an owned item on an inventory item or a current customer offer, including testing a sample with a scanner. |
 | `scratch_ticket` | Scratches all panels of an owned Scratcher Ticket at the shop or Dumping Ground and cashes in a win unless told not to. |
-| `shop_day_action` | Closes the morning report, opens or closes the shop, or sleeps and saves. |
+| `shop_day_action` | Opens or closes the shop and advances the day. Every morning, read `get_shop_report`, then use `close_report`. Sleeping overwrites the current save. Never sleep in a save opened only for testing or inspection. |
 | `fit_gun_mod` | Fits an owned gun mod into the first free compatible slot of a gun, including a customer's gun left for a service order. |
 | `deliver_gun_order` | Hands over the gun for a custom gun order once every mandatory stat is met, at the quoted reward. |
 | `complete_trade` | Completes the currently negotiated purchase or sale, guarded by customer token and expected price. |
@@ -65,7 +65,7 @@ Wiki tools need internet access and may describe a different game build. Achieve
 
 Achievements come from the schema Steam caches at `<Steam>\appcache\stats\UserGameStatsSchema_4348910.bin`. Steam downloads it the first time you launch the game through Steam. The server finds Steam through the registry and the usual install folders; set `STEAM_DIR` if yours is elsewhere. If the schema is missing, it falls back to a `steam_settings\achievements.json` file in the game folder when one exists.
 
-This server needs bridge version 19 or newer. `get_live_shop` reports the running version, and every live tool refuses an older bridge with instructions to update it.
+This server needs bridge version 20 or newer. `get_live_shop` reports the running version, and every live tool refuses an older bridge with instructions to update it.
 
 ## Enable live controls
 
@@ -130,7 +130,7 @@ When `bargainAvailable` is true, `bargainOptions` lists the bargains the game of
 
 ## Wholesale, barter, and information dealers
 
-A seller offering a wholesale deal sets `wholesaleAvailable`, `wholesalePrice`, and `wholesaleDiscount`; accept it with `accept_wholesale`. A bartering customer sets `barterActive`: `barterText` and `barterItems` describe the offer and `barterWants` what they want in exchange. Use `barter_action` with `next` or `previous` to see their other offers, move the wanted items to the **Back counter**, and `accept` once `canAcceptBarter` is true. An information dealer sets `infoDealerActive` and `infoPrice`; pay with `buy_information` and advance the dialogue to hear it.
+A seller offering a wholesale deal sets `wholesaleAvailable`, `wholesalePrice`, and `wholesaleDiscount`; accept it with `accept_wholesale`. A bartering customer sets `barterActive`: `barterText` and `barterItems` describe the offer and `barterWants` lists explicit requirements when available. `barterItemPlacedResponse` gives the customer's assessment of what is on the Back counter. Use `barter_action` with `next` or `previous` to see their other offers, move the wanted items to the **Back counter**, and `accept` once `canAcceptBarter` is true. An information dealer sets `infoDealerActive` and `infoPrice`; pay with `buy_information` and advance the dialogue to hear it.
 
 ## Shop at the Commissary
 

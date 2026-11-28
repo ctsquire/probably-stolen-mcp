@@ -284,6 +284,7 @@ namespace ProbablyStolenMcpBridge
             chosen.fakeCondition = list[index];
             chosen.SetExposed(false);
             WaterFeatureHelper.OnWaterLabelUpdated(chosen, index);
+            rows.Find(row => row.category == chosen.category).current = chosen.GetCurrentItemCondition().identifier;
             reply.message = "Relabelled " + item.GetDisplayName(true) + ": " + ItemKnowledgeBridge.Plain(list[index].display) + ".";
             return true;
         }

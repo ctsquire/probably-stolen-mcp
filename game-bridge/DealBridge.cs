@@ -29,6 +29,7 @@ namespace ProbablyStolenMcpBridge
             reply.barterActive = false;
             reply.barterText = "";
             reply.barterWants = "";
+            reply.barterItemPlacedResponse = "";
             reply.barterItems = "";
             reply.barterSet = 0;
             reply.barterSetCount = 0;
@@ -309,10 +310,14 @@ namespace ProbablyStolenMcpBridge
             return dialog != null && dialog.isMainDialog;
         }
 
-        private static bool IsAcceptable(BarterOffer offer)
+        private static void ReadBarterAssessment(BridgeReply reply, BarterOffer offer)
         {
-            try { return offer.IsBarterAcceptable(); }
-            catch (NullReferenceException) { return false; }
+            try
+            {
+                reply.barterAcceptable = offer.IsBarterAcceptable();
+                reply.barterItemPlacedResponse = offer.GetItemPlacedResponse();
+            }
+            catch (NullReferenceException) { /* The offer can be initializing during the greeting. */ }
         }
 
         private static void FillBarter(BridgeReply reply, StoreClient customer, bool counterReady)
@@ -325,7 +330,7 @@ namespace ProbablyStolenMcpBridge
             reply.barterText = offer.barterTextBody ?? "";
             reply.barterSet = offer.UseOfferSets() ? offer.currentSetIndex + 1 : 0;
             reply.barterSetCount = offer.OfferSetCount();
-            reply.barterAcceptable = IsAcceptable(offer);
+            ReadBarterAssessment(reply, offer);
             reply.canCycleBarter = ready && offer.OfferSetCount() > 1;
             reply.canAcceptBarter = ready && reply.barterAcceptable;
 
@@ -362,7 +367,7 @@ namespace ProbablyStolenMcpBridge
                     {
                         reply.message = reply.barterAcceptable
                             ? "Wait for the customer to finish talking, then try again."
-                            : "Put what the customer wants (barterWants) on the Back counter first.";
+                            : "Check barterText and barterItemPlacedResponse, then place the requested items on the Back counter.";
                         return false;
                     }
                     ui.OnOfferAcceptClick();

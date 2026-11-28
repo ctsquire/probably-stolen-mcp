@@ -60,7 +60,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_shop_report',
     title: 'Read the shop report',
-    description: 'Read what the morning report tablet shows: the Nightly Report (nightlyReport: what happened overnight, such as burglaries, unpaid services or missed customers, followed by the morning reminders), known events for the next two weeks with their days and price effects on item types (reportEvents), the Landlord\'s rent notice and the buyout price notice, total wealth, store attractiveness and the trash penalty, Commissary tokens, active starting perks, the nightly services charged when sleeping (nightlyServices, nightlyServicesCost), faction requests on the shop PC (requests), the wanted posters (wantedPosters), the clientele board (clientele: who the display case and the day will bring), and the Exchange trades available through the trash can (exchangeOffers). reportOpen says whether the tablet is on screen; close it with shop_day_action close_report.',
+    description: 'Read what the morning report tablet shows: the Nightly Report (nightlyReport: what happened overnight, such as burglaries, unpaid services or missed customers, followed by the morning reminders), known events for the next two weeks with their days and price effects on item types (reportEvents), the Landlord\'s rent notice and the buyout price notice, total wealth, store attractiveness and the trash penalty, Commissary tokens, active starting perks, the nightly services charged when sleeping (nightlyServices, nightlyServicesCost), faction requests on the shop PC (requests), the wanted posters (wantedPosters), the clientele board (clientele: who the display case and the day will bring), and the Exchange trades available through the trash can (exchangeOffers). reportOpen says whether the tablet is on screen. Read this report every morning, then close the tablet with shop_day_action close_report.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('report'),
@@ -69,7 +69,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'list_live_inventory',
     title: 'List owned items and containers in the live game',
-    description: 'At the shop, read inventory, counters, display case, the vending machine and water fountain (they sell their stock overnight), the trash can (the Exchange trades through it), and owned storage. At the Dumping Ground or the Commissary, read the ground (loot or purchases), pockets, and backpack storage. Search by item name, identifier, or container. details holds the game\'s hover tooltip (value, stolen or contraband status, condition, and stats such as a gun\'s), and inspectable marks items with a close-up. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
+    description: 'At the shop, read inventory, the document holder (including labelers stored in the dossier), counters, display case, the vending machine and water fountain (they sell their stock overnight), the trash can (the Exchange trades through it), and owned storage. At the Dumping Ground or the Commissary, read the ground (loot or purchases), pockets, and backpack storage. Search by item name, identifier, or container. details holds the game\'s hover tooltip (value, stolen or contraband status, condition, and stats such as a gun\'s), and inspectable marks items with a close-up. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
     inputSchema: {
       query: z.string().trim().min(1).max(160).optional(),
       limit: z.int().min(1).max(100).default(35),
@@ -97,17 +97,26 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'use_item_on_item',
     title: 'Use one item on another',
-    description: 'Use an owned item on another owned item, as if dropping it onto that item in the game. Examples: pour a Jug of Water into a RAS Water Tank, cut a fish with a Kitchen Knife (the first use kills, the second butchers), or fit Scrap Metal to a Recirculating Aquaculture System. Pass itemId for the item being used and targetItemId for the item it is used on, both from the latest list_live_inventory. The game refuses combinations it does not allow. Read the inventory again afterwards because item IDs change. Only call this tool when the user requests gameplay.',
+    description: 'Use an owned item on an inventory item or a current customer offer, as if dropping it onto that item in the game. Examples: pour a Jug of Water into a RAS Water Tank, cut a fish with a Kitchen Knife (the first use kills, the second butchers), or fit Scrap Metal to a Recirculating Aquaculture System. Pass itemId from list_live_inventory. For an inventory target pass targetItemId from that snapshot. To test a customer\'s water or chemicals, pass customerToken, offerToken and offerId from get_live_shop. The game refuses combinations it does not allow. Read the inventory again afterwards because item IDs change. Only call this tool when the user requests gameplay.',
     inputSchema: {
       shopSession: token,
       inventorySnapshot: token,
       itemId: rowId,
-      targetItemId: rowId,
+      targetItemId: rowId.optional(),
+      customerToken: token.optional(),
+      offerToken: token.optional(),
+      offerId: rowId.optional(),
     },
     annotations: destructive,
-    plan: args => args.itemId === args.targetItemId
-      ? { error: 'Choose two different items.' }
-      : send('use_item_on_item', args),
+    plan: args => {
+      if (args.targetItemId !== undefined) {
+        if (args.customerToken || args.offerToken || args.offerId) return { error: 'Choose either an inventory item or a customer offer as the target.' };
+        if (args.itemId === args.targetItemId) return { error: 'Choose two different items.' };
+      } else if (!args.customerToken || !args.offerToken || !args.offerId) {
+        return { error: 'Pass targetItemId or the current customerToken, offerToken and offerId.' };
+      }
+      return send('use_item_on_item', args);
+    },
   }),
 
   defineTool({
@@ -193,7 +202,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'shop_day_action',
     title: 'Operate the shop day',
-    description: 'Close the nightly report, open the shop, close an empty shop, or sleep and save. Read get_live_shop first. Before sleeping, check canSleep, outingsLeft, and canVisitDumpingGround. Sleep advances the game and saves.',
+    description: 'Read get_live_shop first. Every morning, read get_shop_report, then use close_report. Use open_shop to start business or close_shop to close an empty shop. Before sleeping, check canSleep, outingsLeft, and canVisitDumpingGround. Sleep advances the day and overwrites the current save. Never sleep in a save you were asked only to test or inspect. Start a new game for tests that require sleeping.',
     inputSchema: { shopSession: token, action: z.enum(['close_report', 'open_shop', 'close_shop', 'sleep']) },
     annotations: action,
     plan: ({ action: step, shopSession }) => send(step, { shopSession }),
@@ -319,7 +328,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'barter_action',
     title: 'Show another barter offer or accept a barter',
-    description: 'For a bartering customer (barterActive in get_live_shop): barterText and barterItems describe what they offer, barterWants lists what they want, and barterSet / barterSetCount show which of their offers is on the counter. Use next or previous when canCycleBarter is true to show another offer. To accept, move the wanted items from your inventory to the Back counter with move_item until barterAcceptable is true, then use accept when canAcceptBarter is true. Refresh afterwards. Only call this tool when the user requests gameplay.',
+    description: 'For a bartering customer (barterActive in get_live_shop): barterText and barterItems describe what they offer, barterWants lists explicit conditions, barterItemPlacedResponse gives the customer\'s assessment of the items on the Back counter even when barterWants is empty, and barterSet / barterSetCount show which of their offers is on the counter. Use next or previous when canCycleBarter is true to show another offer. To accept, move the wanted items from your inventory to the Back counter with move_item until barterAcceptable is true, then use accept when canAcceptBarter is true. Refresh afterwards. Only call this tool when the user requests gameplay.',
     inputSchema: { shopSession: token, customerToken: token, action: z.enum(['next', 'previous', 'accept']) },
     annotations: action,
     plan: ({ action: step, ...args }) => {
