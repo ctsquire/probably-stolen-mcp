@@ -182,12 +182,16 @@ namespace ProbablyStolenMcpBridge
         {
             var behaviours = ItemBehaviourManager.current;
             if (item == null) { reply.message = "Read the live inventory again and choose an item from it."; return false; }
-            if (behaviours == null || store.lockAllFlag > 0 || store.lockAllInventoryFlag > 0)
+            if (store.lockAllFlag > 0 || store.lockAllInventoryFlag > 0)
             { reply.message = "The game is not ready to use items right now."; return false; }
-            if (!behaviours.MayUse(item) || !behaviours.CanUse(item))
-            { reply.message = item.GetDisplayName(true) + " cannot be used on its own right now."; return false; }
-            behaviours.Use(item);
-            reply.message = "Used " + item.GetDisplayName(true) + ". Read the live shop (testerOpen, dialogue) and inventory for the result.";
+            string name = item.GetDisplayName(true);
+            // Same order as double-clicking an item (ItemMouseDoubleClickHandler.ClickAction): activate,
+            // otherwise a use behaviour, otherwise toggle.
+            if (item.MayActivateSlotItem() && item.CanActivateSlotItem()) item.ActivateSlotItem();
+            else if (behaviours != null && behaviours.MayUse(item) && behaviours.CanUse(item)) behaviours.Use(item);
+            else if (item.MayToggleSlotItem() && item.CanToggleSlotItem()) item.ToggleSlotItem();
+            else { reply.message = name + " cannot be used on its own right now."; return false; }
+            reply.message = "Used " + name + ". Read the live shop (testerOpen, dialogue) and inventory for the result.";
             return true;
         }
 
@@ -304,9 +308,11 @@ namespace ProbablyStolenMcpBridge
         {
             var lines = new List<string>();
             var seen = new HashSet<string>();
-            foreach (var poster in UnityEngine.Object.FindObjectsOfType<WantedElement>())
+            // The posters live on a board whose objects stay inactive until it is shown, so include
+            // inactive ones, but only those in the loaded scene (not prefab assets).
+            foreach (var poster in Resources.FindObjectsOfTypeAll<WantedElement>())
             {
-                if (poster == null || string.IsNullOrEmpty(poster.identifier) || !seen.Add(poster.identifier)) continue;
+                if (poster == null || !poster.gameObject.scene.IsValid() || string.IsNullOrEmpty(poster.identifier) || !seen.Add(poster.identifier)) continue;
                 int status;
                 bool caught = store.wantedStatus != null && store.wantedStatus.TryGetValue(poster.identifier, out status) && status == 1;
                 lines.Add(StoreClientListDict.GetClientDisplayName(poster.identifier) + (caught ? " (crossed out: arrested)" : ""));

@@ -438,6 +438,11 @@ namespace ProbablyStolenMcpBridge
                     if (!DealBridge.BuyInformation(request, reply, customerToken)) return reply;
                     break;
 
+#if BRIDGE_FAULT_TEST
+                case "debug_throw":
+                    // Only in builds made with -Define BRIDGE_FAULT_TEST, to test error replies.
+                    throw new InvalidOperationException("fault injection test");
+#endif
                 case "fill_request":
                     if (!ShopToolsBridge.FillRequest(request, reply, store)) return reply;
                     inventory.Invalidate();
@@ -734,6 +739,17 @@ namespace ProbablyStolenMcpBridge
             ShopToolsBridge.FillStatus(reply, store);
             CommissaryBridge.FillStatus(reply, store);
             RunEndBridge.FillStatus(reply);
+            if (reply.runEnded)
+            {
+                // Nothing at the counter can be used on the ending screen.
+                reply.bargainAvailable = false;
+                reply.bargainBlockReason = "The run has ended.";
+                reply.bargainOptions = new BargainRow[0];
+                reply.canMagnify = false;
+                reply.canDismiss = false;
+                reply.canBuyProperty = false;
+                reply.canPayRentNow = false;
+            }
             reply.statusText = statusOverlay.Message;
             reply.statusVisible = statusOverlay.IsVisible;
             reply.canSleep = reply.shopState == "CLOSED" && reply.outingLocation.Length == 0 &&

@@ -3,7 +3,9 @@ param(
     [string] $GameDirectory,
     [string] $OutputPath = (Join-Path $PSScriptRoot 'bin\ProbablyStolenMcpBridge.dll'),
     # Also copy the DLL and manifest into the game's Mods folder. The game must be closed.
-    [switch] $Install
+    [switch] $Install,
+    # Extra compiler symbols, for example BRIDGE_FAULT_TEST for the error-reply test command.
+    [string[]] $Define = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +39,8 @@ $references = @(
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $OutputPath) | Out-Null
 $sources = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | Sort-Object Name | Select-Object -ExpandProperty FullName
-& $compiler /nologo /target:library /nowarn:0649 ('/out:' + $OutputPath) $references $sources
+$defines = if ($Define.Count -gt 0) { @('/define:' + ($Define -join ';')) } else { @() }
+& $compiler /nologo /target:library /nowarn:0649 $defines ('/out:' + $OutputPath) $references $sources
 if ($LASTEXITCODE -ne 0) { throw "Bridge compilation failed with exit code $LASTEXITCODE." }
 Write-Host "Built $OutputPath"
 
