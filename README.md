@@ -2,6 +2,8 @@
 
 A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://store.steampowered.com/app/4348910/). It works with MCP clients that launch local servers over standard input and output. Reference tools work while the game is closed. Live tools communicate with an installed mod through the game's `ModData` folder and use the game's own methods.
 
+> This is an unofficial fan project. It is not affiliated with, endorsed by, or supported by Questing Goose Studio. You need your own legitimate copy of Probably Stolen to use the live tools, and the bridge mod is built locally against your installed game.
+
 | Tool | What it does |
 | --- | --- |
 | `search_wiki` | Finds items, characters, mechanics, and guides on the [Probably Stolen Wiki](https://probablystolen.wiki.gg/). |
@@ -190,4 +192,4 @@ Change dependencies in `package.json`, then run **Update lockfile** from the rep
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Probably Stolen and its assets belong to their respective owners; this project ships no game files.
+MIT. See [LICENSE](LICENSE). The license covers this project's own code only. Probably Stolen, its name, code, and assets belong to Questing Goose Studio and their respective owners. This project ships no game files, game assemblies, or decompiled game code, and contributions must not add any.
