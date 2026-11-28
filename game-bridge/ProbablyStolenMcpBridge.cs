@@ -106,7 +106,7 @@ namespace ProbablyStolenMcpBridge
         {
             statusOverlay.Tick();
             if (Time.unscaledTime < nextPoll) return;
-            nextPoll = Time.unscaledTime + 0.2f;
+            nextPoll = Time.unscaledTime + 0.02f; // about once a frame; a request waits at most ~20 ms
             if (Time.unscaledTime >= nextCleanup) CleanUpStaleFiles();
 
             var files = ModHelper.ListModDataFiles(ModId);

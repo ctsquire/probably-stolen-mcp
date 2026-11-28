@@ -3,13 +3,36 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 export type JsonObject = Record<string, unknown>;
 
 /**
- * Wraps tool data as an MCP result. Data with `ok: false` is flagged with `isError`
- * so clients treat refused game actions and invalid arguments as failures.
+ * Wraps tool data as an MCP result in compact JSON. Data with `ok: false` is flagged with
+ * `isError` so clients treat refused game actions and invalid arguments as failures.
  */
 export function toolResult(data: JsonObject): CallToolResult {
   return {
-    content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+    content: [{ type: 'text', text: JSON.stringify(data) }],
     structuredContent: data,
     ...(data.ok === false ? { isError: true } : {}),
   };
+}
+
+function isEmpty(value: unknown): boolean {
+  return value === false || value === '' || value === null || value === undefined || (Array.isArray(value) && value.length === 0);
+}
+
+function prune(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(prune);
+  if (value === null || typeof value !== 'object') return value;
+  const kept: JsonObject = {};
+  for (const [key, field] of Object.entries(value)) {
+    if (!isEmpty(field)) kept[key] = prune(field);
+  }
+  return kept;
+}
+
+/**
+ * Drops false, empty-string, null and empty-list fields from a game reply, at every depth, so
+ * replies carry only what is true or present. `ok` is always kept. Numbers, including 0, stay.
+ */
+export function compactReply(reply: JsonObject): JsonObject {
+  const compact = prune(reply) as JsonObject;
+  return { ...compact, ok: reply.ok };
 }

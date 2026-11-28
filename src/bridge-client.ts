@@ -89,7 +89,7 @@ async function readReply(path: string, id: string): Promise<BridgeReply | undefi
 export function createBridgeClient(options: BridgeClientOptions = {}): BridgeClient {
   const directory = options.directory ?? defaultBridgeDirectory();
   const timeoutMs = Math.min(options.timeoutMs ?? 6_000, maxTimeoutMs);
-  const pollMs = options.pollMs ?? 100;
+  const pollMs = options.pollMs ?? 10;
   let queue: Promise<unknown> = Promise.resolve();
 
   async function exchange(command: string, payload: Record<string, unknown>, signal?: AbortSignal): Promise<BridgeReply> {
