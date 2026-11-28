@@ -24,6 +24,8 @@ $references = @(
     'Unity.TextMeshPro.dll',
     'UnityEngine.dll',
     'UnityEngine.JSONSerializeModule.dll',
+    'UnityEngine.ScreenCaptureModule.dll',
+    'UnityEngine.ImageConversionModule.dll',
     'netstandard.dll'
 ) | ForEach-Object {
     $assembly = Join-Path $managed $_

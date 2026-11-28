@@ -32,6 +32,13 @@ namespace ProbablyStolenMcpBridge
             reply.nightlyReport = NightlyReport();
             reply.reportEvents = Events();
             reply.nightlyServices = Services(store);
+            reply.nightlyServicesCost = ShopToolsBridge.ServicesTotal(store);
+            reply.marketplaceRequestsUnlocked = NetworkUpgrade.IsMarketplaceRequestsUnlocked();
+            reply.requests = ShopToolsBridge.Requests(store);
+            reply.wantedPosters = ShopToolsBridge.WantedPosters(store);
+            reply.clientele = ShopToolsBridge.Clientele();
+            reply.exchangeUnlocked = store.exchangeManager != null && store.exchangeManager.isExchangeUnlocked;
+            reply.exchangeOffers = ShopToolsBridge.Exchange(store);
             reply.ok = true;
             reply.message = reply.reportEvents.Length == 0 ? "No known events in the next two weeks." :
                 "Listed " + reply.reportEvents.Length + " known event(s) for the next two weeks.";

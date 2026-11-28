@@ -13,7 +13,7 @@ export const bridgeId = 'probably_stolen_mcp_bridge';
 export const maxTimeoutMs = 15_000;
 
 /** Commands that only read state; a missing reply to these means the bridge is not running. */
-const readCommands = new Set(['status', 'inventory', 'list_saves', 'new_game_options', 'list_commissary', 'report']);
+const readCommands = new Set(['status', 'inventory', 'list_saves', 'new_game_options', 'list_commissary', 'report', 'capture_screen']);
 
 const outdatedBridge = (found: string): string =>
   `The running game has ${found}, but this server needs bridge version ${String(minimumBridgeVersion)} or newer. ` +

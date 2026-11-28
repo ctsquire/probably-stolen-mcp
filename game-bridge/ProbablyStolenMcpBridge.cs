@@ -36,7 +36,7 @@ namespace ProbablyStolenMcpBridge
     {
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ProtocolVersion = 1;
-        private const int BridgeVersion = 17;
+        private const int BridgeVersion = 19;
         private const float CleanupIntervalSeconds = 60f;
         private static readonly TimeSpan StaleFileAge = TimeSpan.FromMinutes(1);
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -184,8 +184,11 @@ namespace ProbablyStolenMcpBridge
                 foreach (string path in System.IO.Directory.GetFiles(folder))
                 {
                     string name = Path.GetFileName(path);
-                    if (!name.StartsWith("request-", StringComparison.Ordinal) && !name.StartsWith("response-", StringComparison.Ordinal)) continue;
-                    if (!name.EndsWith(".json", StringComparison.Ordinal) && !name.EndsWith(".json.tmp", StringComparison.Ordinal)) continue;
+                    bool exchange = (name.StartsWith("request-", StringComparison.Ordinal) || name.StartsWith("response-", StringComparison.Ordinal)) &&
+                        (name.EndsWith(".json", StringComparison.Ordinal) || name.EndsWith(".json.tmp", StringComparison.Ordinal));
+                    bool screenshot = name.StartsWith("screenshot-", StringComparison.Ordinal) &&
+                        (name.EndsWith(".jpg", StringComparison.Ordinal) || name.EndsWith(".jpg.tmp", StringComparison.Ordinal));
+                    if (!exchange && !screenshot) continue;
                     if (File.GetLastWriteTimeUtc(path) >= cutoff) continue;
                     try { File.Delete(path); }
                     catch (IOException) { }
@@ -220,7 +223,8 @@ namespace ProbablyStolenMcpBridge
                  .Append(",\"name\":").Append(Quote(x.name)).Append(",\"identifier\":").Append(Quote(x.identifier))
                  .Append(",\"quantity\":").Append(x.quantity).Append(",\"canMove\":").Append(x.canMove ? "true" : "false")
                  .Append(",\"canBeOutingBackpack\":").Append(x.canBeOutingBackpack ? "true" : "false")
-                .Append(",\"details\":").Append(Quote(x.details ?? "")).Append('}'));
+                .Append(",\"details\":").Append(Quote(x.details ?? ""))
+                .Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false").Append('}'));
             AppendRows(b, basic, "gunOrderRequirements", reply.gunOrderRequirements, (builder, x) => builder
                 .Append("{\"kind\":").Append(Quote(x.kind)).Append(",\"stat\":").Append(Quote(x.stat))
                 .Append(",\"comparison\":").Append(Quote(x.comparison)).Append(",\"value\":").Append(x.value)
@@ -236,7 +240,31 @@ namespace ProbablyStolenMcpBridge
                 .Append("{\"offerId\":").Append(x.offerId).Append(",\"name\":").Append(Quote(x.name))
                 .Append(",\"quantity\":").Append(x.quantity).Append(",\"location\":").Append(Quote(x.location))
                 .Append(",\"selected\":").Append(x.selected ? "true" : "false")
-                .Append(",\"canSelect\":").Append(x.canSelect ? "true" : "false").Append('}'));
+                .Append(",\"canSelect\":").Append(x.canSelect ? "true" : "false")
+                .Append(",\"price\":").Append(x.price).Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false")
+                .Append(",\"details\":").Append(Quote(x.details ?? "")).Append('}'));
+            AppendRows(b, basic, "negotiatedItemFeatures", reply.negotiatedItemFeatures, (builder, x) => builder
+                .Append("{\"featureId\":").Append(x.featureId).Append(",\"section\":").Append(Quote(x.section))
+                .Append(",\"claim\":").Append(Quote(x.claim)).Append(",\"exposed\":").Append(x.exposed ? "true" : "false")
+                .Append(",\"discovered\":").Append(x.discovered ? "true" : "false")
+                .Append(",\"notebook\":").Append(Quote(x.notebook)).Append('}'));
+            AppendRows(b, basic, "requests", reply.requests, (builder, x) => builder
+                .Append("{\"requestId\":").Append(Quote(x.requestId)).Append(",\"title\":").Append(Quote(x.title))
+                .Append(",\"description\":").Append(Quote(x.description)).Append(",\"requester\":").Append(Quote(x.requester))
+                .Append(",\"faction\":").Append(Quote(x.faction)).Append(",\"item\":").Append(Quote(x.item))
+                .Append(",\"itemId\":").Append(Quote(x.itemId)).Append(",\"count\":").Append(x.count).Append(",\"owned\":").Append(x.owned)
+                .Append(",\"daysLeft\":").Append(x.daysLeft).Append(",\"creditReward\":").Append(x.creditReward)
+                .Append(",\"reputationReward\":").Append(x.reputationReward)
+                .Append(",\"canFill\":").Append(x.canFill ? "true" : "false").Append('}'));
+            AppendRows(b, basic, "exchangeOffers", reply.exchangeOffers, (builder, x) => builder
+                .Append("{\"exchangeId\":").Append(Quote(x.exchangeId)).Append(",\"requires\":").Append(Quote(x.requires))
+                .Append(",\"promotional\":").Append(x.promotional ? "true" : "false")
+                .Append(",\"readyTonight\":").Append(x.readyTonight ? "true" : "false").Append('}'));
+            AppendRows(b, basic, "labels", reply.labels, (builder, x) => builder
+                .Append("{\"category\":").Append(Quote(x.category)).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"current\":").Append(Quote(x.current)).Append(",\"options\":").Append(Quote(x.options)).Append('}'));
+            AppendRows(b, basic, "confrontOptions", reply.confrontOptions, (builder, x) => builder
+                .Append("{\"optionId\":").Append(x.optionId).Append(",\"label\":").Append(Quote(x.label)).Append('}'));
             AppendRows(b, basic, "phoneContacts", reply.phoneContacts, (builder, x) => builder
                 .Append("{\"number\":").Append(x.number).Append(",\"name\":").Append(Quote(x.name))
                 .Append(",\"state\":").Append(Quote(x.state)).Append(",\"willAnswer\":").Append(x.willAnswer ? "true" : "false").Append('}'));
@@ -315,6 +343,14 @@ namespace ProbablyStolenMcpBridge
             if (atMainMenu) { if (shopSession.Length > 0) EndShopSession(); }
             else if (store != null && !ReferenceEquals(store, sessionStore)) BeginShopSession();
             reply.gameLoading = store == null && mainMenu.IsLoading(menu, atMainMenu);
+            if (request.command == "capture_screen")
+            {
+                reply.screenshotFile = "screenshot-" + request.id + ".jpg";
+                StartCoroutine(ShopToolsBridge.Capture(ModId, reply.screenshotFile));
+                reply.ok = true;
+                reply.message = "Capturing the screen.";
+                return reply;
+            }
             if (MenuBridge.Handles(request.command))
             {
                 if (mainMenu.Act(request, reply, menu, atMainMenu)) EndShopSession();
@@ -402,6 +438,77 @@ namespace ProbablyStolenMcpBridge
                     if (!DealBridge.BuyInformation(request, reply, customerToken)) return reply;
                     break;
 
+                case "fill_request":
+                    if (!ShopToolsBridge.FillRequest(request, reply, store)) return reply;
+                    inventory.Invalidate();
+                    break;
+
+                case "set_service":
+                    if (!ShopToolsBridge.SetService(request, reply, store)) return reply;
+                    break;
+
+                case "tester_confront":
+                case "tester_match":
+                case "tester_close":
+                    if (!ShopToolsBridge.TesterAction(request, reply)) return reply;
+                    break;
+
+                case "magnifier_enter":
+                case "magnifier_zoom":
+                case "magnifier_exit":
+                    if (!ShopToolsBridge.Magnifier(request, reply)) return reply;
+                    break;
+
+                case "use_item":
+                case "label_item":
+                case "rename_item":
+                {
+                    GameItem owned = inventory.Find(request);
+                    bool used = request.command == "use_item" ? ShopToolsBridge.UseItem(owned, reply, store)
+                        : request.command == "label_item" ? ShopToolsBridge.Label(owned, request, reply)
+                        : ShopToolsBridge.Rename(owned, request, reply);
+                    if (!used) return reply;
+                    if (request.command != "label_item" || !string.IsNullOrEmpty(request.labelCategory)) inventory.Invalidate();
+                    break;
+                }
+
+                case "weigh_item":
+                    if (!ItemKnowledgeBridge.Weigh(reply, store)) return reply;
+                    break;
+
+                case "expose_feature":
+                    if (!ItemKnowledgeBridge.Expose(request, reply, store)) return reply;
+                    break;
+
+                case "inspect_item":
+                case "appraise_item":
+                {
+                    bool fromOffer = !string.IsNullOrEmpty(request.offerToken);
+                    if (fromOffer && request.customerToken != customerToken)
+                    { reply.message = "That customer is no longer at the counter. Read the live shop again."; return reply; }
+                    GameItem target = fromOffer ? offers.Find(request, reply) : inventory.Find(request);
+                    if (target == null)
+                    {
+                        reply.message = fromOffer ? "The customer's offer changed. Read the live shop again."
+                            : "Read the live inventory again and choose an item from it.";
+                        return reply;
+                    }
+                    bool done = request.command == "inspect_item"
+                        ? ItemKnowledgeBridge.Inspect(target, reply)
+                        : ItemKnowledgeBridge.Appraise(target, request, reply, store);
+                    if (!done) return reply;
+                    inventory.Invalidate();
+                    break;
+                }
+
+                case "confront_item":
+                    if (!ItemKnowledgeBridge.Confront(request, reply)) return reply;
+                    break;
+
+                case "close_inspection":
+                    if (!ItemKnowledgeBridge.CloseInspection(reply)) return reply;
+                    break;
+
                 case "list_commissary":
                 case "buy_commissary":
                 case "redeem_food_stamps":
@@ -432,6 +539,13 @@ namespace ProbablyStolenMcpBridge
                 case "sleep":
                     if (!reply.canSleep)
                     { reply.message = "The shop is not ready for sleep."; return reply; }
+                    // The game disables End Day when tonight's services cost more than your cash.
+                    if (reply.nightlyServicesCost > store.playerCash)
+                    {
+                        reply.message = "Tonight's services cost " + reply.nightlyServicesCost + " but you have " + store.playerCash +
+                            ". Switch some off with set_nightly_service first.";
+                        return reply;
+                    }
                     var bed = UnityEngine.Object.FindObjectOfType<StoreBedroll>();
                     if (bed == null || EndOfDayUIManager.Instance == null) { reply.message = "Bed or end-of-day interface is unavailable."; return reply; }
                     bed.OnClick();
@@ -573,7 +687,9 @@ namespace ProbablyStolenMcpBridge
 
         private void FillShopState(BridgeReply reply, PlayerStore store)
         {
-            bool atOpenShop = store.storeState.ToString() == "OPEN" && !ModHelper.IsOutsideStore();
+            // Dr. Jackson sells over the shop counters during an outing, like a customer at an open shop.
+            bool atDoctor = ModHelper.IsOutsideStore() && ModHelper.GetCurrentAfterhourLocationId() == AfterhoursBridge.Doctor;
+            bool atOpenShop = (store.storeState.ToString() == "OPEN" && !ModHelper.IsOutsideStore()) || atDoctor;
             bool present = store.IsClientPresent();
             var customer = present ? store.currentClientInstance : null;
             if (!ReferenceEquals(customer, previousCustomer))
@@ -596,7 +712,8 @@ namespace ProbablyStolenMcpBridge
             security.FillStatus(reply, store, blueprint, atOpenShop);
             bool counterReady = atOpenShop && !reply.shotgunEquipped && !reply.shotgunTransitioning && !reply.securityResponding;
             reply.canCallNext = counterReady && !present && store.CanNextClient();
-            reply.canDismiss = counterReady && customer != null && store.CanDismissCurrentClient();
+            reply.canDismiss = counterReady && !atDoctor && customer != null && store.CanDismissCurrentClient();
+            reply.atDrJackson = atDoctor;
             reply.canOpenShop = store.storeState.ToString() == "MORNING" && store.CanStartDay() && store.lockShutterButtonFlag <= 0;
             reply.canCloseShop = counterReady && !present && store.GetClientInQueueCount() == 0 && store.CanEndDay() && store.lockShutterButtonFlag <= 0;
             reply.propertyPaid = store.IsPropertyPaid;
@@ -613,6 +730,8 @@ namespace ProbablyStolenMcpBridge
             TradeBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
             PhoneBridge.FillStatus(reply, store);
             DealBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
+            ItemKnowledgeBridge.FillStatus(reply, store, counterReady && !reply.outingInTransit);
+            ShopToolsBridge.FillStatus(reply, store);
             CommissaryBridge.FillStatus(reply, store);
             RunEndBridge.FillStatus(reply);
             reply.statusText = statusOverlay.Message;
@@ -660,6 +779,16 @@ namespace ProbablyStolenMcpBridge
         public string bargainType;
         public int bargainPercent;
         public string commissaryItemId;
+        public int featureItemId;
+        public int featureId;
+        public string exposeTool;
+        public int estimate;
+        public string requestId;
+        public string serviceId;
+        public bool enabled;
+        public string labelCategory;
+        public string labelCondition;
+        public string newName;
     }
 
     [Serializable]
@@ -791,6 +920,31 @@ namespace ProbablyStolenMcpBridge
         public int maxPerkPoints;
         public int basePerkCount;
         public bool gameLoading;
+        public string screenshotFile;
+        public bool atDrJackson;
+        public string testerOpen;
+        public string testerText;
+        public bool canTesterConfront;
+        public bool canTesterMatch;
+        public bool magnifying;
+        public bool canMagnify;
+        public int nightlyServicesCost;
+        public bool marketplaceRequestsUnlocked;
+        public RequestRow[] requests;
+        public string wantedPosters;
+        public string clientele;
+        public bool exchangeUnlocked;
+        public ExchangeRow[] exchangeOffers;
+        public LabelRow[] labels;
+        public int negotiatedItemId;
+        public string negotiatedItemDetails;
+        public FeatureRow[] negotiatedItemFeatures;
+        public bool canWeighItem;
+        public bool inspectionOpen;
+        public string inspectingItem;
+        public string inspectionCloseUp;
+        public ConfrontOptionRow[] confrontOptions;
+        public bool canConfront;
         public bool reportOpen;
         public string nightlyReport;
         public long totalWealth;

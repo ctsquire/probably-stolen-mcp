@@ -4,6 +4,7 @@ import type { BridgeClient } from './bridge-client.ts';
 import { gameTools } from './game-tools.ts';
 import type { Install } from './install.ts';
 import { toolResult } from './result.ts';
+import { readScreenshot } from './screenshot.ts';
 import { serverVersion } from './version.ts';
 import type { Wiki } from './wiki.ts';
 
@@ -54,7 +55,10 @@ export function createServer({ install, wiki, bridge }: ServerDependencies): Mcp
     }, async (args, { signal }) => {
       const plan = tool.plan(args);
       if ('error' in plan) return toolResult({ ok: false, message: plan.error });
-      return toolResult(await bridge.send(plan.command, plan.payload, signal));
+      const reply = await bridge.send(plan.command, plan.payload, signal);
+      if (!tool.returnsImage || !reply.ok || typeof reply.screenshotFile !== 'string') return toolResult(reply);
+      const image = await readScreenshot(bridge.directory, reply.screenshotFile, signal);
+      return { content: [{ type: 'image', data: image.toString('base64'), mimeType: 'image/jpeg' }] };
     });
   }
 

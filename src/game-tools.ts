@@ -22,6 +22,8 @@ export type GameTool = {
   description: string;
   inputSchema: z.ZodRawShape;
   annotations: ToolAnnotations;
+  /** The reply names a screenshot (`screenshotFile`) in the bridge folder to return as an image. */
+  returnsImage?: boolean;
   /** Validates raw tool arguments and maps them to a bridge command. Throws on invalid input. */
   plan: (input: unknown) => CommandPlan;
 };
@@ -49,7 +51,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_live_shop',
     title: 'Read the live Probably Stolen shop',
-    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers and trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders, security actions, after-hours status, and the run ending (runEnded, endingId, endingReason, canContinuePlaying). While a game is starting, gameLoading is true.',
+    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers with their price and tooltip details, the item being negotiated (negotiatedItemDetails, negotiatedItemFeatures with tablet claims and notebook discoveries, canWeighItem), the open close-up inspection, trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders, security actions, after-hours status, and the run ending (runEnded, endingId, endingReason, canContinuePlaying). While a game is starting, gameLoading is true.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('status'),
@@ -58,7 +60,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_shop_report',
     title: 'Read the shop report',
-    description: 'Read what the morning report tablet shows: the Nightly Report (nightlyReport: what happened overnight, such as burglaries, unpaid services or missed customers, followed by the morning reminders), known events for the next two weeks with their days and price effects on item types (reportEvents), the Landlord\'s rent notice and the buyout price notice, total wealth, store attractiveness and the trash penalty, Commissary tokens, active starting perks, and the nightly services charged when sleeping (nightlyServices). reportOpen says whether the tablet is on screen; close it with shop_day_action close_report.',
+    description: 'Read what the morning report tablet shows: the Nightly Report (nightlyReport: what happened overnight, such as burglaries, unpaid services or missed customers, followed by the morning reminders), known events for the next two weeks with their days and price effects on item types (reportEvents), the Landlord\'s rent notice and the buyout price notice, total wealth, store attractiveness and the trash penalty, Commissary tokens, active starting perks, the nightly services charged when sleeping (nightlyServices, nightlyServicesCost), faction requests on the shop PC (requests), the wanted posters (wantedPosters), the clientele board (clientele: who the display case and the day will bring), and the Exchange trades available through the trash can (exchangeOffers). reportOpen says whether the tablet is on screen; close it with shop_day_action close_report.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('report'),
@@ -67,7 +69,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'list_live_inventory',
     title: 'List owned items and containers in the live game',
-    description: 'At the shop, read inventory, counters, display case, and owned storage. At the Dumping Ground or the Commissary, read the ground (loot or purchases), pockets, and backpack storage. Search by item name, identifier, or container. Guns and gun mods include their stats in details. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
+    description: 'At the shop, read inventory, counters, display case, the vending machine and water fountain (they sell their stock overnight), the trash can (the Exchange trades through it), and owned storage. At the Dumping Ground or the Commissary, read the ground (loot or purchases), pockets, and backpack storage. Search by item name, identifier, or container. details holds the game\'s hover tooltip (value, stolen or contraband status, condition, and stats such as a gun\'s), and inspectable marks items with a close-up. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
     inputSchema: {
       query: z.string().trim().min(1).max(160).optional(),
       limit: z.int().min(1).max(100).default(35),
@@ -209,7 +211,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'afterhours_action',
     title: 'Travel, scavenge, or return after closing',
-    description: 'Read get_live_shop before acting. Visit the Dumping Ground, the Commissary, or Dr. Jackson if the game allows that route. Search at the Dumping Ground or return from an outing. Pack loot with list_live_inventory and move_item first. Pass the exact current groundStacks as leaveGroundCount if deliberately leaving loot behind. Refresh status to verify arrival.',
+    description: 'Read get_live_shop before acting. Visit the Dumping Ground, the Commissary, or Dr. Jackson if the game allows that route. At Dr. Jackson (atDrJackson), trade over the counters with the usual customer tools. Search at the Dumping Ground or return from an outing. Pack loot with list_live_inventory and move_item first. Pass the exact current groundStacks as leaveGroundCount if deliberately leaving loot behind. Refresh status to verify arrival.',
     inputSchema: {
       shopSession: token,
       action: z.enum(['visit_dumping_ground', 'visit_commissary', 'visit_dr_jackson', 'search_dumping_ground', 'return_to_shop']),
@@ -333,6 +335,148 @@ export const gameTools: GameTool[] = [
     inputSchema: { shopSession: token, customerToken: token, expectedPrice: price },
     annotations: action,
     plan: args => send('buy_information', args),
+  }),
+
+  defineTool({
+    name: 'capture_screen',
+    title: 'See the game screen',
+    description: 'Return a screenshot of the running game as an image. Use it to look at what the game shows, for example the customer through the magnifying glass (magnifier_action) or anything a reply does not describe.',
+    inputSchema: {},
+    annotations: readOnly,
+    returnsImage: true,
+    plan: () => send('capture_screen'),
+  }),
+
+  defineTool({
+    name: 'magnifier_action',
+    title: 'Look at the customer through the magnifying glass',
+    description: 'Enter the magnifying glass view of the current customer when canMagnify is true in get_live_shop, toggle its zoom, or exit. Use capture_screen to see the view. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, action: z.enum(['enter', 'zoom', 'exit']) },
+    annotations: action,
+    plan: ({ action: step, shopSession }) => send(`magnifier_${step}`, { shopSession }),
+  }),
+
+  defineTool({
+    name: 'use_item',
+    title: 'Use an owned item on its own',
+    description: 'Use an item by itself, as clicking it in the game does, for example checking a water test strip. Containers do not need opening: list_live_inventory already lists their contents. Pass inventorySnapshot and itemId from list_live_inventory. Testing tools open a panel reported as testerOpen and testerText in get_live_shop. Read the inventory again afterwards. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, inventorySnapshot: token, itemId: rowId },
+    annotations: destructive,
+    plan: args => send('use_item', args),
+  }),
+
+  defineTool({
+    name: 'tester_action',
+    title: 'Confront, relabel, or close an open testing panel',
+    description: 'After using a water scanner, chemical scanner, water test strip, or plant analyser on an item, get_live_shop reports testerOpen and the panel text in testerText (tested result versus label, contaminants). Confront the customer with the result when canTesterConfront is true, relabel your own item to match the result when canTesterMatch is true, or close the panel. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, action: z.enum(['confront', 'match', 'close']) },
+    annotations: action,
+    plan: ({ action: step, shopSession }) => send(`tester_${step}`, { shopSession }),
+  }),
+
+  defineTool({
+    name: 'label_item',
+    title: 'Relabel an owned item with the Labeler',
+    description: 'With a Labeler in your inventory, list an owned item\'s editable labels (omit category and condition) or set one: pass the label category and one of its option identifiers. Labels change what the item claims, for example water purity, which affects vending sales and how buyers react if they test it. Only call this tool when the user requests gameplay.',
+    inputSchema: {
+      shopSession: token,
+      inventorySnapshot: token,
+      itemId: rowId,
+      category: z.string().trim().min(1).max(80).optional(),
+      condition: z.string().trim().min(1).max(80).optional(),
+    },
+    annotations: action,
+    plan: ({ category, condition, ...args }) => (category === undefined) !== (condition === undefined)
+      ? { error: 'Pass both category and condition to relabel, or neither to list the labels.' }
+      : send('label_item', { ...args, labelCategory: category, labelCondition: condition }),
+  }),
+
+  defineTool({
+    name: 'rename_item',
+    title: 'Rename an owned item with the Blue Labeler',
+    description: 'With a Blue Labeler in your inventory, give an owned item a custom name, or pass an empty name to clear it. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, inventorySnapshot: token, itemId: rowId, name: z.string().trim().max(40) },
+    annotations: action,
+    plan: ({ name, ...args }) => send('rename_item', { ...args, newName: name }),
+  }),
+
+  defineTool({
+    name: 'fill_request',
+    title: 'Deliver a faction request from the shop PC',
+    description: 'Fill a request listed in get_shop_report (requests with canFill true) by its requestId. The game takes the owned items and pays the credit and reputation reward. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, requestId: z.string().trim().min(1).max(160) },
+    annotations: destructive,
+    plan: args => send('fill_request', args),
+  }),
+
+  defineTool({
+    name: 'set_nightly_service',
+    title: 'Switch a nightly service on or off',
+    description: 'Choose which optional nightly services (power, insurance, janitorial, debris removal) run when you sleep, as the end-of-day screen\'s checkboxes do. Read nightlyServices in get_shop_report for IDs; mandatory services and ones on cooldown cannot be changed. Sleeping is refused when the selected services cost more than your cash. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, serviceId: z.string().trim().min(1).max(80), enabled: z.boolean() },
+    annotations: action,
+    plan: args => send('set_service', args),
+  }),
+
+  defineTool({
+    name: 'weigh_on_scale',
+    title: 'Weigh the item on the scale',
+    description: 'Click the shop scale with exactly one item on it, as the game does, when canWeighItem is true in get_live_shop. The item\'s real weight is written to the notebook (negotiatedItemFeatures notebook text), which can then disprove a weight claim with expose_claim. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token },
+    annotations: action,
+    plan: args => send('weigh_item', args),
+  }),
+
+  defineTool({
+    name: 'expose_claim',
+    title: 'Expose a false claim about the item being negotiated',
+    description: 'get_live_shop lists the claims shown on the negotiation tablet for the item on the scale in negotiatedItemFeatures (section, claim, exposed) together with what the notebook has discovered about each (discovered, notebook). Use the notebook entry, the newspaper, or the scale on a claim, as selecting it and clicking the claim does. A discovered notebook entry always works on its own claim; the newspaper and scale only work on claims they can disprove, and a wrong choice changes nothing. Pass negotiatedItemId as itemId. Read the new negotiated price afterwards, and advance any confrontation dialogue. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, itemId: z.int().min(1), featureId: rowId, tool: z.enum(['notebook', 'newspaper', 'scale']) },
+    annotations: action,
+    plan: ({ itemId, featureId, tool: using, shopSession }) => send('expose_feature', { shopSession, featureItemId: itemId, featureId, exposeTool: using }),
+  }),
+
+  defineTool({
+    name: 'inspection_action',
+    title: 'Inspect an item close up or confront the customer',
+    description: 'Open the close-up of a cigarette pack, food stamp, injector or other item marked inspectable: a customer\'s offer (customerToken, offerToken, offerId from get_live_shop) or your own item (inventorySnapshot, itemId from list_live_inventory). The reply\'s inspectionCloseUp describes each part against the standard genuine design, and confrontOptions lists the issues the game lets you raise for a customer\'s item. Use confront with an optionId to call out one issue (the game judges it; a wrong call costs reputation), or close. Advance the resulting dialogue with dialogue_action. Only call this tool when the user requests gameplay.',
+    inputSchema: {
+      shopSession: token,
+      action: z.enum(['inspect', 'confront', 'close']),
+      customerToken: token.optional(),
+      offerToken: token.optional(),
+      offerId: rowId.optional(),
+      inventorySnapshot: token.optional(),
+      itemId: rowId.optional(),
+      optionId: z.int().min(1).max(5).optional(),
+    },
+    annotations: destructive,
+    plan: ({ action: step, optionId, ...args }) => {
+      const offer = args.customerToken !== undefined && args.offerToken !== undefined && args.offerId !== undefined;
+      const owned = args.inventorySnapshot !== undefined && args.itemId !== undefined;
+      const target = [args.customerToken, args.offerToken, args.offerId, args.inventorySnapshot, args.itemId].some(value => value !== undefined);
+      if (step === 'inspect') {
+        if (offer === owned) return { error: 'To inspect, pass either customerToken, offerToken and offerId, or inventorySnapshot and itemId.' };
+        if (optionId !== undefined) return { error: 'Pass an optionId only when confronting.' };
+        return send('inspect_item', args);
+      }
+      if (target) return { error: 'Pass the item only when inspecting.' };
+      if (step === 'confront') {
+        if (optionId === undefined) return { error: 'Pass the optionId of the issue to raise.' };
+        return send('confront_item', { shopSession: args.shopSession, choiceId: optionId });
+      }
+      if (optionId !== undefined) return { error: 'Pass an optionId only when confronting.' };
+      return send('close_inspection', { shopSession: args.shopSession });
+    },
+  }),
+
+  defineTool({
+    name: 'appraise_item',
+    title: 'Quote a value for an appraisal customer',
+    description: 'For a customer whose customerIntent is APPRAISAL_SERVICE, quote the value of the item they brought (customerToken, offerToken, offerId from get_live_shop). The game pays a fee that grows with accuracy; a quote far from the true value is refused and costs the customer\'s patience. Advance the dialogue afterwards. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, customerToken: token, offerToken: token, offerId: rowId, estimate: z.int().min(1).max(10_000_000) },
+    annotations: action,
+    plan: args => send('appraise_item', args),
   }),
 
   defineTool({

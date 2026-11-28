@@ -1,13 +1,13 @@
 # Probably Stolen MCP
 
-A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://store.steampowered.com/app/4348910/). It works with MCP clients that launch local servers over standard input and output. Reference tools work while the game is closed. Live tools communicate with an installed mod through the game's `ModData` folder and use the game's own methods.
+A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https://store.steampowered.com/app/4348910/). It works with MCP clients that launch local servers over standard input and output. Reference tools work while the game is closed. Live tools communicate with an installed mod through the game's `ModData` folder and use the game's own methods.
 
 | Tool | What it does |
 | --- | --- |
 | `search_wiki` | Finds items, characters, mechanics, and guides on the [Probably Stolen Wiki](https://probablystolen.wiki.gg/). |
 | `get_wiki_page` | Returns item facts, section links, excerpts, and sample table rows. Pass `section` to focus on a heading such as `Obtaining`. |
 | `get_install_info` | Checks the configured game folder, finds Steam, and reports where achievement definitions will be read from. |
-| `list_achievements` | Reads achievement definitions from Steam’s local cache. Set `includeHidden` to `true` to allow hidden entries. |
+| `list_achievements` | Reads achievement definitions from Steamâ€™s local cache. Set `includeHidden` to `true` to allow hidden entries. |
 | `get_live_shop` | Reads day, credits, customer, available actions, and after-hours status, including departure blockers and search risks. |
 | `get_shop_report` | Reads the morning report tablet: upcoming events and their price effects, rent and buyout notices, wealth, attractiveness, perks, and nightly service costs. |
 | `call_next_customer` | Calls a customer when the game allows it. Requires the active shop token from `get_live_shop`. |
@@ -23,16 +23,28 @@ A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://sto
 | `deliver_gun_order` | Hands over the gun for a custom gun order once every mandatory stat is met, at the quoted reward. |
 | `complete_trade` | Completes the currently negotiated purchase or sale, guarded by customer token and expected price. |
 | `trade_all` | Sells everything on the scale that the customer will buy, or buys everything a seller offers, with the negotiation panel's Sell All and Buy All buttons. |
-| `select_customer_offer` | Moves a seller’s offered item to the scale or selects an item already on the scale. |
-| `bargain` | Offers a discount or markup, demands a discount, blackmails, or threatens an Aug through the Bargain window, reporting the game’s success and walk-out chances. |
-| `accept_wholesale` | Buys a seller’s whole offer at their wholesale discount. |
-| `barter_action` | Shows a bartering customer’s other offers, or accepts the barter once the items they want are on the scale. |
+| `select_customer_offer` | Moves a sellerâ€™s offered item to the scale or selects an item already on the scale. |
+| `capture_screen` | Returns a screenshot of the running game as an image. |
+| `magnifier_action` | Enters, zooms, or leaves the magnifying-glass view of the current customer. |
+| `use_item` | Uses an owned item on its own, such as checking a water test strip. |
+| `tester_action` | Confronts a customer with, or relabels your item to match, the result in an open testing panel, or closes it. |
+| `label_item` | Lists or changes an owned item's labels with the Labeler. |
+| `rename_item` | Renames an owned item with the Blue Labeler. |
+| `fill_request` | Delivers a faction request from the shop PC. |
+| `set_nightly_service` | Switches an optional nightly service on or off before sleeping. |
+| `weigh_on_scale` | Weighs the single item on the scale, writing its real weight to the notebook. |
+| `expose_claim` | Uses a notebook discovery, the newspaper, or the scale on a claim shown for the item being negotiated. |
+| `inspection_action` | Opens the close-up of a cigarette pack, food stamp, injector or other inspectable item, confronts the customer about an issue, or closes it. |
+| `appraise_item` | Quotes a value for an appraisal customer's item; the fee grows with accuracy. |
+| `bargain` | Offers a discount or markup, demands a discount, blackmails, or threatens an Aug through the Bargain window, reporting the gameâ€™s success and walk-out chances. |
+| `accept_wholesale` | Buys a sellerâ€™s whole offer at their wholesale discount. |
+| `barter_action` | Shows a bartering customerâ€™s other offers, or accepts the barter once the items they want are on the scale. |
 | `buy_information` | Pays an information dealer their quoted price. |
 | `dialogue_action` | Advances the current line or selects a displayed response. |
-| `pay_rent` | Selects the Landlord’s pay-rent response at the quoted amount. |
-| `buy_property` | Selects the Landlord’s buyout response at the quoted price. |
+| `pay_rent` | Selects the Landlordâ€™s pay-rent response at the quoted amount. |
+| `buy_property` | Selects the Landlordâ€™s buyout response at the quoted price. |
 | `phone_action` | Lists in-game contacts, dials a contact, or hangs up. |
-| `wild_network_action` | Lists available upgrades, buys at the quoted price, or closes Wild’s Network. |
+| `wild_network_action` | Lists available upgrades, buys at the quoted price, or closes Wildâ€™s Network. |
 | `select_outing_backpack` | Selects an owned backpack to equip on departure. |
 | `afterhours_action` | Visits the Dumping Ground, the Commissary, or Dr. Jackson. It also searches once at the Dumping Ground or returns to the shop. |
 | `commissary_action` | At the Commissary, lists the stock, buys with tokens, redeems food stamps, or cashes in winning lottery tickets. |
@@ -50,7 +62,7 @@ Wiki tools need internet access and may describe a different game build. Achieve
 
 Achievements come from the schema Steam caches at `<Steam>\appcache\stats\UserGameStatsSchema_4348910.bin`. Steam downloads it the first time you launch the game through Steam. The server finds Steam through the registry and the usual install folders; set `STEAM_DIR` if yours is elsewhere. If the schema is missing, it falls back to a `steam_settings\achievements.json` file in the game folder when one exists.
 
-This server needs bridge version 17 or newer. `get_live_shop` reports the running version, and every live tool refuses an older bridge with instructions to update it.
+This server needs bridge version 19 or newer. `get_live_shop` reports the running version, and every live tool refuses an older bridge with instructions to update it.
 
 ## Enable live controls
 
@@ -60,13 +72,13 @@ This server needs bridge version 17 or newer. `get_live_shop` reports the runnin
 
 You can turn off live controls from the game's **Mods** menu. The bridge operates inside the game and uses its own mod data folder for short-lived requests and replies.
 
-To try an item transfer, ask Codex to list your live inventory. Then name an item and where it should go, such as “Move one water filter to the front counter.” The game picks a legal slot in the destination. The tool returns the number of units it moved. Read the inventory again before each move because item and container IDs belong to the latest inventory snapshot.
+To try an item transfer, ask Codex to list your live inventory. Then name an item and where it should go, such as â€œMove one water filter to the front counter.â€ The game picks a legal slot in the destination. The tool returns the number of units it moved. Read the inventory again before each move because item and container IDs belong to the latest inventory snapshot.
 
 ## Scavenge after closing
 
 1. Close the shop and check `canVisitDumpingGround` in `get_live_shop`. Pick an item marked `canBeOutingBackpack` with `select_outing_backpack` if you want more carrying space.
 2. Call `afterhours_action` with `visit_dumping_ground`. Read the live shop until `outingLocation` is `dumping_ground` and the transition has finished.
-3. Check `canSearchDumpingGround`, `searchesLeft`, and the wound chances. Use `search_dumping_ground` for each search. List the inventory and move useful finds from **After-hours / Ground** to a pocket or your backpack’s storage.
+3. Check `canSearchDumpingGround`, `searchesLeft`, and the wound chances. Use `search_dumping_ground` for each search. List the inventory and move useful finds from **After-hours / Ground** to a pocket or your backpackâ€™s storage.
 4. Use `return_to_shop` and confirm arrival in `get_live_shop`. If you choose to leave items behind, pass the current `groundStacks` count as `leaveGroundCount`.
 
 For other outings, check `canVisitCommissary` or `canVisitDoctor`. The matching blocker fields explain when a route is unavailable. The game decides when each location is discovered and open.
@@ -93,9 +105,25 @@ When a customer's `customerIntent` is `GUNSMITH`, `get_live_shop` shows the orde
 
 For a buying customer, `customerWants` lists the item types they buy and `customerRefuses` the types they turn down, as the negotiation panel's Interests and Restrictions rows do. `customerRestrictions` adds rules such as wanting variety or refusing contraband, and `customerAttractedBy` names the item or type that brought them in. To sell, move the items to the **Back counter**. `get_live_shop` reports `sellAllValue`, `customerBudget`, and `canSellAll`; call `trade_all` with `sell` and `sellAllValue`. When a single item is refused, `notBuyingReason` gives the game's reason. To buy a seller's whole offer, call `trade_all` with `buy` and the most you will pay as `expectedPrice`; the reply reports `buyAllTotal` if the total is higher.
 
+## Check items and call out false claims
+
+Inventory rows and customer offers carry the game's hover tooltip in `details`: value, stolen or contraband status, condition, and stats. For the item on the scale, `negotiatedItemFeatures` lists the claims the negotiation tablet shows (`condition`, `market`, `bargain`) and what the notebook has discovered about each. Discover more by weighing with `weigh_on_scale` or using a tool on the item with `use_item_on_item` (for example a flashlight), then use `expose_claim` with the notebook, newspaper, or scale to correct a false claim and lower the price.
+
+Items marked `inspectable` open a close-up with `inspection_action`. `inspectionCloseUp` describes each part against the standard genuine design without saying whether the item is fake. For a customer's item, `confrontOptions` lists the issues you can raise; `confront` calls one out and the game judges it. An appraisal customer (`customerIntent` `APPRAISAL_SERVICE`) pays for a quote with `appraise_item`.
+
+## Test water and chemicals
+
+Use a water scanner, chemical scanner, or plant analyser on an item with `use_item_on_item`, or check a water test strip with `use_item`. `get_live_shop` then reports the open panel in `testerOpen` and its text in `testerText`. `tester_action` confronts the customer with the result, relabels your own item to match it, or closes the panel. With a Labeler, `label_item` changes what an item's label claims; with a Blue Labeler, `rename_item` gives it a custom name.
+
+## Run the shop between customers
+
+`get_shop_report` lists faction requests from the shop PC (`requests`); deliver one with `fill_request`. It also shows the wanted posters, the clientele board, the Exchange trades (leave the required items in the trash can overnight), and the nightly services with their cost. Choose services with `set_nightly_service`; sleeping is refused when they cost more than your cash. Stock the vending machine and water fountain with `move_item`: they sell overnight. At Dr. Jackson's, trade over the counters with the usual customer tools.
+
+`capture_screen` returns what the game shows as an image, for example the customer through the magnifying glass after `magnifier_action` `enter`.
+
 ## Bargain
 
-When `bargainAvailable` is true, `bargainOptions` lists the bargains the game offers this customer, each with its `percents` and, for each percent, the game’s `successChance` and `leaveChance`. A discount (when selling) or a buying markup (when buying) is always accepted and improves reputation gain. A markup or a buying discount can be refused or make the customer walk out. Blackmail works only on wanted customers and threaten only on Augs; both cost reputation when used on anyone else. Each bargain can be tried once per customer. Call `bargain`, read `bargainOutcome`, advance the reply with `dialogue_action`, then trade at the new negotiated price. `bargainBlockReason` explains when bargaining is unavailable, for example before the game introduces it.
+When `bargainAvailable` is true, `bargainOptions` lists the bargains the game offers this customer, each with its `percents` and, for each percent, the gameâ€™s `successChance` and `leaveChance`. A discount (when selling) or a buying markup (when buying) is always accepted and improves reputation gain. A markup or a buying discount can be refused or make the customer walk out. Blackmail works only on wanted customers and threaten only on Augs; both cost reputation when used on anyone else. Each bargain can be tried once per customer. Call `bargain`, read `bargainOutcome`, advance the reply with `dialogue_action`, then trade at the new negotiated price. `bargainBlockReason` explains when bargaining is unavailable, for example before the game introduces it.
 
 ## Wholesale, barter, and information dealers
 
@@ -115,13 +143,13 @@ For a suspected Aug, equip the unlocked shotgun with `shotgun_action` and the cu
 
 Read `dialogueChannel`, `dialogueLine`, and `dialogueChoices` in `get_live_shop`. Use `dialogue_action` with the current `dialogueToken` to advance a counter or phone line or choose a displayed response. If a seller has several items, use the current offer token and item ID to select one on the scale, then read its negotiated price before buying.
 
-`rentAmount`, `daysUntilRent`, and mortgage status come from the loaded save. On a rent visit, advance the Landlord’s dialogue until `canPayRentNow` or `canBuyProperty` is true. Send the exact amount shown in `get_live_shop`. For a Loan Shark visit, use the responses the game displays. A buyout is complete when the game sets `propertyPaid`.
+`rentAmount`, `daysUntilRent`, and mortgage status come from the loaded save. On a rent visit, advance the Landlordâ€™s dialogue until `canPayRentNow` or `canBuyProperty` is true. Send the exact amount shown in `get_live_shop`. For a Loan Shark visit, use the responses the game displays. A buyout is complete when the game sets `propertyPaid`.
 
-Use `phone_action` to list answering contacts and dial a number. After calling Joe Wild’s assistant on `8376`, choose the response for browsing services. Once the Network is open, `wild_network_action` returns its upgrade list and prices. Purchases spend Wild’s favor first and pay any remainder in credits.
+Use `phone_action` to list answering contacts and dial a number. After calling Joe Wildâ€™s assistant on `8376`, choose the response for browsing services. Once the Network is open, `wild_network_action` returns its upgrade list and prices. Purchases spend Wildâ€™s favor first and pay any remainder in credits.
 
 ## End a run
 
-When a run ends, `get_live_shop` sets `runEnded` with the game’s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `continue_playing` to keep going or `return_to_main_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.
+When a run ends, `get_live_shop` sets `runEnded` with the gameâ€™s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `continue_playing` to keep going or `return_to_main_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.
 
 ## Connect to Codex
 
@@ -135,11 +163,11 @@ $nodePath = (Get-Command node.exe).Source
 codex mcp add probably-stolen --env "PROBABLY_STOLEN_GAME_DIR=$gameDir" -- $nodePath $serverPath
 ```
 
-Try asking “Use the Probably Stolen MCP to find where I can buy a Water Purifier” or “Show me the achievements in my install.”
+Try asking â€œUse the Probably Stolen MCP to find where I can buy a Water Purifierâ€ or â€œShow me the achievements in my install.â€
 
 ## Connect to Claude Desktop
 
-Run `npm install` as above, then add the server to `claude_desktop_config.json` (**Settings → Developer → Edit Config** in Claude Desktop) and restart Claude. Use your own paths; backslashes must be doubled in JSON.
+Run `npm install` as above, then add the server to `claude_desktop_config.json` (**Settings â†’ Developer â†’ Edit Config** in Claude Desktop) and restart Claude. Use your own paths; backslashes must be doubled in JSON.
 
 ```json
 {
@@ -180,7 +208,7 @@ The server is written in TypeScript (`src/`) with strict compiler settings, lint
 | `src/wiki.ts` | Wiki search and page parsing. |
 | `src/install.ts` | Local install and achievement lookups. |
 
-Build the game mod on Windows from your installed game assemblies. Run the following from the repository root with `$gameDir` set as above. The DLL goes to `game-bridge\bin`, which git ignores. `-Install` also copies it and `manifest.xml` into the game’s `Mods` folder, and refuses while the game is running.
+Build the game mod on Windows from your installed game assemblies. Run the following from the repository root with `$gameDir` set as above. The DLL goes to `game-bridge\bin`, which git ignores. `-Install` also copies it and `manifest.xml` into the gameâ€™s `Mods` folder, and refuses while the game is running.
 
 ```powershell
 .\game-bridge\build.ps1 -GameDirectory $gameDir -Install

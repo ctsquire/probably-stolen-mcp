@@ -43,7 +43,8 @@ namespace ProbablyStolenMcpBridge
                     quantity = entry.Quantity,
                     canMove = CanMoveItem(entry.Item),
                     canBeOutingBackpack = reply.outingLocation.Length == 0 && entry.Item.IsTag("BACKPACK_TAG") && CanMoveItem(entry.Item),
-                    details = GunBridge.Describe(entry.Item)
+                    details = ItemKnowledgeBridge.Tooltip(entry.Item),
+                    inspectable = ItemKnowledgeBridge.IsInspectable(entry.Item)
                 });
                 IncludeContainer(entry.Container, includedContainers, containers);
             }
@@ -321,6 +322,14 @@ namespace ProbablyStolenMcpBridge
             reply.message = "Scratched " + entry.Name + " and cashed in " + prize + " credits.";
         }
 
+        /// <summary>The owned item named by the request's inventorySnapshot and itemId, if it is still there.</summary>
+        internal GameItem Find(BridgeRequest request)
+        {
+            if (snapshot == null || request.inventorySnapshot != snapshot.Token) return null;
+            var entry = snapshot.Items.Find(candidate => candidate.Id == request.itemId);
+            return entry != null && IsStillPresent(Capture(), entry) ? entry.Item : null;
+        }
+
         private static bool IsStillPresent(InventorySnapshot live, ItemEntry entry)
         {
             return live.Items.Exists(candidate => ReferenceEquals(candidate.Item, entry.Item) &&
@@ -405,7 +414,14 @@ namespace ProbablyStolenMcpBridge
 
             if (ModHelper.IsOutsideStore())
             {
-                if (AfterhoursBridge.HasGround(ModHelper.GetCurrentAfterhourLocationId()))
+                string location = ModHelper.GetCurrentAfterhourLocationId();
+                if (location == AfterhoursBridge.Doctor)
+                {
+                    // Dr. Jackson trades over the shop counters.
+                    AddRoot(inventory, entry.frontInvWindow, "Front counter");
+                    AddRoot(inventory, entry.backInvWindow, "Back counter");
+                }
+                if (AfterhoursBridge.HasGround(location))
                     AddRoot(inventory, entry.afterhourWindow, "After-hours", entry);
                 return inventory;
             }
@@ -414,6 +430,12 @@ namespace ProbablyStolenMcpBridge
             AddRoot(inventory, entry.frontInvWindow, "Front counter");
             AddRoot(inventory, entry.backInvWindow, "Back counter");
             AddRoot(inventory, entry.showcaseWindow, "Display case");
+            // Machines that sell overnight, and the trash can the Exchange trades through.
+            if (entry.vendingMachineElement != null && entry.vendingMachineElement.childItem != null)
+                AddRoot(inventory, entry.vendingMachineWindow, "Vending machine");
+            if (entry.vendingFountainElement != null && entry.vendingFountainElement.childItem != null)
+                AddRoot(inventory, entry.vendingFountainWindow, "Water fountain");
+            if (entry.trashcan != null) AddRoot(inventory, entry.trashcan, "Trash can");
             return inventory;
         }
 
@@ -539,5 +561,6 @@ namespace ProbablyStolenMcpBridge
         public bool canMove;
         public bool canBeOutingBackpack;
         public string details;
+        public bool inspectable;
     }
 }
