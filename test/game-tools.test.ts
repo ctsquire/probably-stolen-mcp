@@ -50,7 +50,12 @@ const cases: Case[] = [
   ['wild_network_action', { shopSession, action: 'close' }, 'close_wild_network', { shopSession }],
   ['return_to_main_menu', { shopSession }, 'return_to_menu'],
   ['buy_property', { shopSession, expectedPrice: 1000 }, 'buy_property'],
+  ['list_save_slots', {}, 'list_saves'],
   ['load_save_slot', { slot: 8 }, 'load_slot'],
+  ['load_save_slot', { slot: 140 }, 'load_slot'],
+  ['get_new_game_options', {}, 'new_game_options'],
+  ['start_new_game', {}, 'new_game', { scenarioId: 'apprentice', difficultyId: 'normal', skipIntro: false, endless: false, perkIds: [] }],
+  ['start_new_game', { scenarioId: 'fence', difficultyId: 'hard', skipIntro: true, endless: true, perkIds: ['saving', 'bad_lease'] }, 'new_game'],
   ['quit_game', { shopSession }, 'quit_game'],
   ['select_outing_backpack', { shopSession, inventorySnapshot, itemId: 1 }, 'select_outing_backpack'],
   ['afterhours_action', { shopSession, action: 'visit_commissary' }, 'visit_commissary', { shopSession }],
@@ -92,6 +97,7 @@ describe('game tools', () => {
       ['wild_network_action', { shopSession, action: 'buy', upgradeId: 'example' }],
       ['wild_network_action', { shopSession, action: 'list', expectedPrice: 5 }],
       ['use_item_on_item', { shopSession, inventorySnapshot, itemId: 4, targetItemId: 4 }],
+      ['start_new_game', { perkIds: ['saving', 'saving'] }],
     ];
     for (const [name, args] of refusals) {
       const result = plan(name, args);
@@ -104,6 +110,8 @@ describe('game tools', () => {
     assert.throws(() => tool('move_item').plan({ shopSession, inventorySnapshot, itemId: 0, destinationId: 1 }));
     assert.throws(() => tool('pay_rent').plan({ shopSession, dialogueToken, expectedPrice: -1 }));
     assert.throws(() => tool('load_save_slot').plan({ slot: 1.5 }));
+    assert.throws(() => tool('load_save_slot').plan({ slot: -1 }));
+    assert.throws(() => tool('start_new_game').plan({ scenarioId: '' }));
   });
 
   it('only sends commands the C# bridge handles', async () => {
@@ -121,6 +129,8 @@ describe('game tools', () => {
   it('marks read-only and destructive tools for clients', () => {
     assert.equal(tool('get_live_shop').annotations.readOnlyHint, true);
     assert.equal(tool('list_live_inventory').annotations.readOnlyHint, true);
+    assert.equal(tool('list_save_slots').annotations.readOnlyHint, true);
+    assert.equal(tool('get_new_game_options').annotations.readOnlyHint, true);
     for (const name of ['quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket']) {
       assert.equal(tool(name).annotations.destructiveHint, true, name);
     }
