@@ -35,7 +35,7 @@ namespace ProbablyStolenMcpBridge
     {
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ProtocolVersion = 1;
-        private const int BridgeVersion = 14;
+        private const int BridgeVersion = 16;
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         internal ModLog Log;
         private float nextPoll;
@@ -144,7 +144,13 @@ namespace ProbablyStolenMcpBridge
                  .Append("{\"itemId\":").Append(x.itemId).Append(",\"containerId\":").Append(x.containerId)
                  .Append(",\"name\":").Append(Quote(x.name)).Append(",\"identifier\":").Append(Quote(x.identifier))
                  .Append(",\"quantity\":").Append(x.quantity).Append(",\"canMove\":").Append(x.canMove ? "true" : "false")
-                 .Append(",\"canBeOutingBackpack\":").Append(x.canBeOutingBackpack ? "true" : "false").Append('}'));
+                 .Append(",\"canBeOutingBackpack\":").Append(x.canBeOutingBackpack ? "true" : "false")
+                .Append(",\"details\":").Append(Quote(x.details ?? "")).Append('}'));
+            AppendRows(b, basic, "gunOrderRequirements", reply.gunOrderRequirements, (builder, x) => builder
+                .Append("{\"kind\":").Append(Quote(x.kind)).Append(",\"stat\":").Append(Quote(x.stat))
+                .Append(",\"comparison\":").Append(Quote(x.comparison)).Append(",\"value\":").Append(x.value)
+                .Append(",\"current\":").Append(x.current).Append(",\"reward\":").Append(x.reward)
+                .Append(",\"met\":").Append(x.met ? "true" : "false").Append('}'));
             AppendRows(b, basic, "inventoryContainers", reply.inventoryContainers, (builder, x) => builder
                 .Append("{\"containerId\":").Append(x.containerId).Append(",\"name\":").Append(Quote(x.name))
                 .Append(",\"acceptsItems\":").Append(x.acceptsItems ? "true" : "false").Append('}'));
@@ -342,6 +348,27 @@ namespace ProbablyStolenMcpBridge
                     if (reply.ok) FillShopState(reply, store);
                     return reply;
 
+                case "fit_gun_mod":
+                    inventory.FitGunMod(request, reply, store);
+                    if (reply.ok) FillShopState(reply, store);
+                    return reply;
+
+                case "sell_all":
+                    if (!TradeBridge.SellAll(request, reply, customerToken)) return reply;
+                    inventory.Invalidate();
+                    break;
+
+                case "buy_all":
+                    bool bought = TradeBridge.BuyAll(request, reply, store, customerToken);
+                    inventory.Invalidate();
+                    if (!bought) { FillShopState(reply, store); return reply; }
+                    break;
+
+                case "deliver_gun_order":
+                    if (!GunBridge.Deliver(request, reply, customerToken)) return reply;
+                    inventory.Invalidate();
+                    break;
+
                 case "scratch_ticket":
                     inventory.Scratch(request, reply, store);
                     if (reply.ok) FillShopState(reply, store);
@@ -442,6 +469,8 @@ namespace ProbablyStolenMcpBridge
             afterhours.FillStatus(reply, store);
             dialogue.FillStatus(reply, store, blueprint);
             offers.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
+            GunBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
+            TradeBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
             PhoneBridge.FillStatus(reply, store);
             var ending = GameOverUIManager.Instance;
             reply.canReturnToMenu = ending != null && ending.uiPanel != null && ending.uiPanel.activeInHierarchy;
@@ -528,6 +557,11 @@ namespace ProbablyStolenMcpBridge
         public long negotiatedPrice;
         public bool canSell;
         public bool canBuy;
+        public int customerBudget;
+        public string notBuyingReason;
+        public int sellAllValue;
+        public bool canSellAll;
+        public int buyAllTotal;
         public bool canSleep;
         public string outingLocation;
         public string outingBackpack;
@@ -584,6 +618,17 @@ namespace ProbablyStolenMcpBridge
         public int mortgagePayment;
         public string offerToken;
         public CustomerOfferRow[] customerOffers;
+        public bool gunOrderActive;
+        public int gunOrderTier;
+        public string gunOrderKind;
+        public string gunOrderRequest;
+        public int gunOrderBaseReward;
+        public string gunOrderGun;
+        public string gunOrderGunStats;
+        public bool gunOrderAccepted;
+        public int gunOrderReward;
+        public bool canDeliverGunOrder;
+        public GunOrderRow[] gunOrderRequirements;
         public bool canReturnToMenu;
         public bool phoneOpen;
         public bool phoneInCall;

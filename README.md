@@ -18,7 +18,10 @@ A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://sto
 | `use_item_on_item` | Uses one owned item on another, like dropping it onto that item: pours a water jug into a tank, cuts a fish with a blade, or fits an upgrade part. |
 | `scratch_ticket` | Scratches all panels of an owned Scratcher Ticket at the shop or Dumping Ground and cashes in a win unless told not to. |
 | `shop_day_action` | Closes the morning report, opens or closes the shop, or sleeps and saves. |
+| `fit_gun_mod` | Fits an owned gun mod into the first free compatible slot of a gun, including a customer's gun left for a service order. |
+| `deliver_gun_order` | Hands over the gun for a custom gun order once every mandatory stat is met, at the quoted reward. |
 | `complete_trade` | Completes the currently negotiated purchase or sale, guarded by customer token and expected price. |
+| `trade_all` | Sells everything on the scale that the customer will buy, or buys everything a seller offers, with the negotiation panel's Sell All and Buy All buttons. |
 | `select_customer_offer` | Moves a seller’s offered item to the scale or selects an item already on the scale. |
 | `dialogue_action` | Advances the current line or selects a displayed response. |
 | `pay_rent` | Selects the Landlord’s pay-rent response at the quoted amount. |
@@ -40,7 +43,7 @@ Wiki tools need internet access and may describe a different game build. Achieve
 
 Achievements come from the schema Steam caches at `<Steam>\appcache\stats\UserGameStatsSchema_4348910.bin`. Steam downloads it the first time you launch the game through Steam. The server finds Steam through the registry and the usual install folders; set `STEAM_DIR` if yours is elsewhere. If the schema is missing, it falls back to a `steam_settings\achievements.json` file in the game folder when one exists.
 
-Use the included version 12 bridge for the current tool set. `get_live_shop` reports the running version. Replace the installed bridge DLL and restart the game after upgrading.
+Use the included version 16 bridge for the current tool set. `get_live_shop` reports the running version. Replace the installed bridge DLL and restart the game after upgrading.
 
 ## Enable live controls
 
@@ -70,6 +73,18 @@ To fill a tank, list the inventory and call `use_item_on_item` with a Jug of Wat
 ## Scratch a ticket
 
 List `scratcher` in the live inventory and call `scratch_ticket` with the ticket's item ID and snapshot. It works at the shop or at the Dumping Ground, so a ticket can be scratched before deciding whether it is worth carrying home. A fresh ticket gets the same luck reroll as opening it by hand. A winning ticket is cashed in straight away unless `redeem` is `false`.
+
+## Fill a custom gun order
+
+When a customer's `customerIntent` is `GUNSMITH`, `get_live_shop` shows the order: `gunOrderRequest`, `gunOrderKind` (`spec`, `best`, or `service`), `gunOrderBaseReward`, and `gunOrderRequirements`, each with its stat, target, the gun's current value, bonus reward, and whether it is met. Inventory rows list each gun's current stats and each mod's slot and stat changes in `details`.
+
+1. For a `spec` or `best` order, pick a gun, fit mods with `fit_gun_mod`, and move the gun to the **Back counter** (the scale). For a `service` order, advance the greeting so the customer's gun appears on the counter, then fit mods to it; the customer pays for the parts.
+2. When `canDeliverGunOrder` is true, call `deliver_gun_order` with the current customer token and `gunOrderReward`.
+3. Read the live shop again: the customer may stay to buy ammunition, a melee weapon, or munitions within a stated budget.
+
+## Sell or buy several items at once
+
+To sell, move the items to the **Back counter**. `get_live_shop` reports `sellAllValue`, `customerBudget`, and `canSellAll`; call `trade_all` with `sell` and `sellAllValue`. When a single item is refused, `notBuyingReason` gives the game's reason. To buy a seller's whole offer, call `trade_all` with `buy` and the most you will pay as `expectedPrice`; the reply reports `buyAllTotal` if the total is higher.
 
 ## Use the alarm or shotgun
 

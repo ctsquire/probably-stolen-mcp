@@ -42,7 +42,8 @@ namespace ProbablyStolenMcpBridge
                     identifier = entry.Item.identifier,
                     quantity = entry.Quantity,
                     canMove = CanMoveItem(entry.Item),
-                    canBeOutingBackpack = reply.outingLocation.Length == 0 && entry.Item.IsTag("BACKPACK_TAG") && CanMoveItem(entry.Item)
+                    canBeOutingBackpack = reply.outingLocation.Length == 0 && entry.Item.IsTag("BACKPACK_TAG") && CanMoveItem(entry.Item),
+                    details = GunBridge.Describe(entry.Item)
                 });
                 IncludeContainer(entry.Container, includedContainers, containers);
             }
@@ -180,6 +181,52 @@ namespace ProbablyStolenMcpBridge
             if (tool.MayTarget(subject) && tool.CanTarget(subject)) tool.Target(subject);
             reply.ok = true;
             reply.message = "Used " + source.Name + " on " + target.Name + ". Read the live inventory or tank to check the result.";
+        }
+
+        /// <summary>
+        /// Fits an owned gun mod into the first legal slot of a gun, the way dragging it onto the gun's
+        /// mod window does. The slot rules (mod type, conflicts, ownership or service gun) are the game's.
+        /// </summary>
+        internal void FitGunMod(BridgeRequest request, BridgeReply reply, PlayerStore store)
+        {
+            if (snapshot == null || request.inventorySnapshot != snapshot.Token)
+            { reply.message = "Read the live inventory again before fitting a gun mod."; return; }
+            if (ModHelper.IsOutsideStore() || store.lockAllFlag > 0 || store.lockAllInventoryFlag > 0 ||
+                (ItemMouseDragHandler.current != null && ItemMouseDragHandler.current.IsDraggingItem))
+            { reply.message = "The game is not ready for gun modding right now."; return; }
+
+            var source = snapshot.Items.Find(entry => entry.Id == request.itemId);
+            var target = snapshot.Items.Find(entry => entry.Id == request.targetItemId);
+            if (source == null || target == null || ReferenceEquals(source.Item, target.Item))
+            { reply.message = "Choose a gun mod and a gun from the live inventory."; return; }
+
+            var live = Capture();
+            if (!IsStillPresent(live, source) || !IsStillPresent(live, target))
+            { Invalidate(); reply.message = "One of the items changed. Read the live inventory again."; return; }
+
+            var mod = source.Item;
+            var gun = target.Item;
+            reply.itemName = source.Name;
+            reply.destinationName = target.Name;
+            if (!gun.IsTag("ADV_GUN_TAG") || !mod.IsTag("WEAPON_MOD_TAG") || !CanMoveItem(mod))
+            { reply.message = source.Name + " is not a movable gun mod, or " + target.Name + " is not a moddable gun."; return; }
+
+            foreach (var grid in live.Grids)
+            {
+                if (!ReferenceEquals(grid.Grid.GetParentItem(), gun) || grid.Grid.IsInsertLocked()) continue;
+                var slot = grid.Grid.TryFindOneValidInventorySlot(mod);
+                if (slot == null || slot.targetItem != null || !ReferenceEquals(slot.inventory, grid.Grid) || slot.numTransfer < 1) continue;
+                Invalidate();
+                reply.movedQuantity = slot.TryAcceptOnce(1);
+                reply.ok = reply.movedQuantity == 1;
+                if (reply.ok) GunHelper.UpdateCurrentGunStats(gun);
+                reply.message = reply.ok
+                    ? "Fitted " + source.Name + " to " + target.Name + ". Now: " + GunBridge.Describe(gun)
+                    : "The game did not fit the mod. Read the live inventory again.";
+                return;
+            }
+            reply.message = "No free, compatible slot on " + target.Name + " accepts " + source.Name +
+                ". Remove a conflicting mod first (move it to the shop inventory).";
         }
 
         /// <summary>
@@ -377,7 +424,9 @@ namespace ProbablyStolenMcpBridge
             {
                 if (!snapshot.Seen.Add(grid)) continue;
                 var owner = grid.GetParentItem();
-                if (owner != null && (!GeneralHelper.IsItemOwned(owner) || GeneralHelper.IsInsideNonOwnedContainer(owner))) continue;
+                // A customer's gun left for servicing is not owned, but the player may mod it.
+                if (owner != null && !GunHelper.IsServiceGun(owner) &&
+                    (!GeneralHelper.IsItemOwned(owner) || GeneralHelper.IsInsideNonOwnedContainer(owner))) continue;
                 string gridName = string.IsNullOrEmpty(grid.identifier) ? "" : " [" + grid.identifier + "]";
                 string name = owner == null ? label + gridName : label + " / " + owner.GetDisplayName(true) + gridName;
                 if (outing != null)
@@ -391,8 +440,9 @@ namespace ProbablyStolenMcpBridge
                 snapshot.Grids.Add(container);
                 foreach (var item in grid.childItems)
                 {
-                    if (item == null || item.unitCount <= 0 || !GeneralHelper.IsItemOwned(item) ||
-                        GeneralHelper.IsInsideNonOwnedContainer(item)) continue;
+                    if (item == null || item.unitCount <= 0) continue;
+                    if (!GunHelper.IsServiceGun(item) &&
+                        (!GeneralHelper.IsItemOwned(item) || GeneralHelper.IsInsideNonOwnedContainer(item))) continue;
                     snapshot.Items.Add(new ItemEntry(snapshot.Items.Count + 1, container, item));
                 }
             }
@@ -488,5 +538,6 @@ namespace ProbablyStolenMcpBridge
         public int quantity;
         public bool canMove;
         public bool canBeOutingBackpack;
+        public string details;
     }
 }
