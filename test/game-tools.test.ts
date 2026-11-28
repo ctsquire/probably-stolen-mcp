@@ -56,6 +56,7 @@ const cases: Case[] = [
   ['commissary_action', { shopSession, action: 'redeem_food_stamps' }, 'redeem_food_stamps', { shopSession }],
   ['commissary_action', { shopSession, action: 'redeem_lottery' }, 'redeem_lottery', { shopSession }],
   ['continue_playing', { shopSession }, 'continue_playing'],
+  ['exit_to_main_menu', { shopSession }, 'exit_to_menu'],
   ['weigh_on_scale', { shopSession }, 'weigh_item'],
   ['capture_screen', {}, 'capture_screen'],
   ['magnifier_action', { shopSession, action: 'enter' }, 'magnifier_enter', { shopSession }],

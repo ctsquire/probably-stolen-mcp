@@ -57,6 +57,7 @@ A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https:
 | `get_new_game_options` | Lists the starting scenarios, difficulties, and starting perks that a new game can use. |
 | `start_new_game` | Starts a new game from the main menu in a fresh save slot, choosing a scenario, difficulty, perks, and intro and endless options. |
 | `return_to_main_menu` | Returns from the game's ending screen to the main menu. |
+| `exit_to_main_menu` | Leaves the loaded game for the main menu like the pause menu does, discarding anything since the last save. |
 | `continue_playing` | Keeps playing the same run after an ending that allows it, such as buying the shop. |
 | `quit_game` | Exits the loaded game on explicit request. Changes since the last save are discarded. |
 

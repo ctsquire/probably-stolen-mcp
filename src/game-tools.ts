@@ -608,6 +608,15 @@ export const gameTools: GameTool[] = [
   }),
 
   defineTool({
+    name: 'exit_to_main_menu',
+    title: 'Leave the game for the main menu',
+    description: 'Leave the loaded game for the main menu, as the pause menu\'s Main Menu button does. Anything since the last save is discarded (the game saves when you sleep). Then poll get_live_shop until atMainMenu is true. Only use when the user asks to leave or switch saves.',
+    inputSchema: { shopSession: token },
+    annotations: destructive,
+    plan: args => send('exit_to_menu', args),
+  }),
+
+  defineTool({
     name: 'continue_playing',
     title: 'Keep playing after the ending',
     description: 'After an ending that lets the run continue (canContinuePlaying in get_live_shop, for example after buying the shop), close the ending screen and keep playing the same run. Only call this tool when the user requests gameplay.',
