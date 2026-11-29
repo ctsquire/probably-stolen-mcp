@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { errorCode } from './errors.ts';
-import { findSteamDirectory, readSteamAchievements, schemaPath, type AchievementDefinition } from './steam.ts';
+import { findGameDirectory, findSteamDirectory, gameExecutable, readSteamAchievements, schemaPath, type AchievementDefinition } from './steam.ts';
 
 const dataDirectory = 'Probably Stolen_Data';
 
@@ -20,6 +20,8 @@ export type AchievementSource = { kind: 'steam' | 'game-files'; path: string };
 
 export type InstallInfo = {
   configured: boolean;
+  /** Where the game folder came from: PROBABLY_STOLEN_GAME_DIR, or found through Steam's libraries. */
+  directorySource?: 'environment' | 'steam';
   message?: string;
   directory?: string;
   recognized?: boolean;
@@ -50,6 +52,8 @@ export type InstallOptions = {
   gameDirectory?: string | undefined;
   /** Locates the Steam client folder. Defaults to {@link findSteamDirectory}. */
   findSteam?: () => Promise<string | undefined>;
+  /** Locates the game when no folder is configured. Defaults to searching the Steam libraries. */
+  findGame?: () => Promise<string | undefined>;
 };
 
 async function isFile(path: string): Promise<boolean> {
@@ -75,14 +79,19 @@ async function readGameAchievements(path: string): Promise<AchievementDefinition
 }
 
 /** Opens the local game and Steam installs used by the offline tools. */
-export function openInstall({ gameDirectory, findSteam = findSteamDirectory }: InstallOptions = {}): Install {
-  const directory = gameDirectory ? resolve(gameDirectory) : null;
+export function openInstall({ gameDirectory, findSteam = findSteamDirectory, findGame }: InstallOptions = {}): Install {
+  const configured = gameDirectory ? resolve(gameDirectory) : null;
   let steamLookup: Promise<string | undefined> | undefined;
   const steamDirectory = (): Promise<string | undefined> => (steamLookup ??= findSteam());
+  let gameLookup: Promise<string | null> | undefined;
+  const gameFolder = (): Promise<string | null> => (gameLookup ??= configured !== null
+    ? Promise.resolve(configured)
+    : (findGame ?? (() => findGameDirectory(steamDirectory)))().then(found => found ?? null));
 
   async function achievementSource(): Promise<AchievementSource | null> {
     const steam = await steamDirectory();
     if (steam && await isFile(schemaPath(steam))) return { kind: 'steam', path: schemaPath(steam) };
+    const directory = await gameFolder();
     if (directory && await isFile(join(directory, gameAchievementFile))) {
       return { kind: 'game-files', path: join(directory, gameAchievementFile) };
     }
@@ -91,20 +100,25 @@ export function openInstall({ gameDirectory, findSteam = findSteamDirectory }: I
 
   return {
     async info() {
-      const [steam, source] = await Promise.all([steamDirectory(), achievementSource()]);
+      const [steam, source, directory] = await Promise.all([steamDirectory(), achievementSource(), gameFolder()]);
       const shared = { steamDirectory: steam ?? null, achievementSource: source };
       if (!directory) {
-        return { configured: false, message: 'Set PROBABLY_STOLEN_GAME_DIR to identify the game install.', ...shared };
+        return {
+          configured: false,
+          message: 'Could not find Probably Stolen in your Steam libraries. Set PROBABLY_STOLEN_GAME_DIR to the folder containing Probably Stolen.exe.',
+          ...shared,
+        };
       }
 
       const infoPath = join(directory, dataDirectory, 'app.info');
       const [executableFound, metadataFound] = await Promise.all([
-        isFile(join(directory, 'Probably Stolen.exe')),
+        isFile(join(directory, gameExecutable)),
         isFile(infoPath),
       ]);
       const { studio, game } = metadataFound ? await readMetadata(infoPath) : { studio: null, game: null };
       return {
         configured: true,
+        directorySource: configured !== null ? 'environment' : 'steam',
         directory,
         recognized: executableFound && game === 'Probably Stolen',
         game,
