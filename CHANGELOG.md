@@ -2,6 +2,12 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## 0.13.2
+
+Bridge: version 26 or newer (was 25). Run `npx -y probably-stolen-mcp@latest install` with the game closed. The server still accepts bridge 25, but that build is the one the game's scanner refuses to activate.
+
+- **The bridge declares the `files` capability.** Screenshots use `ScreenCapture`, and stale exchange files plus save-slot checks use `System.IO`. The mod manifest now says so, which is what the game's scanner requires before a player can activate it. Member lookups whose type is not a literal go through `ModReflect`, so the DLL does not use the deprecated `reflection-external` capability.
+
 ## 0.13.1
 
 Bridge: version 25 or newer (was 24). Run `npx -y probably-stolen-mcp@latest install` with the game closed.

@@ -21,10 +21,10 @@ namespace ProbablyStolenMcpBridge
             reply.endingDescription = "";
             reply.canContinuePlaying = false;
             if (!reply.runEnded) return;
-            reply.endingId = PrivateField<string>(ending, "endingId") ?? "";
+            reply.endingId = Field<string>(ending, typeof(GameOverUIManager).GetField("endingId", Private)) ?? "";
             reply.endingReason = ending.reason == null ? "" : ending.reason.text.Trim();
             reply.endingDescription = ending.description == null ? "" : ending.description.text.Trim();
-            reply.canContinuePlaying = PrivateField<bool>(ending, "canKeepPlaying");
+            reply.canContinuePlaying = Field<bool>(ending, typeof(GameOverUIManager).GetField("canKeepPlaying", Private));
         }
 
         internal static bool ReturnToMenu(BridgeReply reply)
@@ -46,9 +46,8 @@ namespace ProbablyStolenMcpBridge
             return true;
         }
 
-        private static T PrivateField<T>(object target, string name)
+        private static T Field<T>(object target, FieldInfo field)
         {
-            var field = target.GetType().GetField(name, Private);
             return field == null ? default(T) : (T)field.GetValue(target);
         }
     }

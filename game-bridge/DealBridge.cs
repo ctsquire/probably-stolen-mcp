@@ -267,16 +267,23 @@ namespace ProbablyStolenMcpBridge
         /// <summary>Whether the last bargain of this type took effect. Discounts and buying markups always do.</summary>
         private static bool Accepted(BargainUIManager bargain, BargainType type)
         {
-            string field;
+            FieldInfo info;
             switch (type)
             {
-                case BargainType.Markup: field = "markupApplied"; break;
-                case BargainType.BuyingDiscount: field = "buyingDiscountApplied"; break;
-                case BargainType.Blackmail: field = "blackmailApplied"; break;
-                case BargainType.Threaten: field = "threatenApplied"; break;
+                case BargainType.Markup:
+                    info = typeof(BargainUIManager).GetField("markupApplied", Private);
+                    break;
+                case BargainType.BuyingDiscount:
+                    info = typeof(BargainUIManager).GetField("buyingDiscountApplied", Private);
+                    break;
+                case BargainType.Blackmail:
+                    info = typeof(BargainUIManager).GetField("blackmailApplied", Private);
+                    break;
+                case BargainType.Threaten:
+                    info = typeof(BargainUIManager).GetField("threatenApplied", Private);
+                    break;
                 default: return true;
             }
-            var info = typeof(BargainUIManager).GetField(field, Private);
             return info != null && (bool)info.GetValue(bargain);
         }
 
