@@ -47,6 +47,53 @@ export async function findSteamDirectory(): Promise<string | undefined> {
   return undefined;
 }
 
+/** Folder name Steam installs the game into, under `steamapps/common`. */
+export const gameFolderName = 'Probably Stolen';
+export const gameExecutable = 'Probably Stolen.exe';
+
+async function readText(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT' || errorCode(error) === 'ENOTDIR') return undefined;
+    throw error;
+  }
+}
+
+/** Steam library folders: the Steam folder itself, then every `path` in `steamapps/libraryfolders.vdf`. */
+export async function steamLibraries(steamDirectory: string): Promise<string[]> {
+  const libraries = [steamDirectory];
+  const vdf = await readText(join(steamDirectory, 'steamapps', 'libraryfolders.vdf'));
+  for (const match of vdf?.matchAll(/"path"\s+"((?:[^"\\]|\\.)*)"/g) ?? []) {
+    const path = (match[1] ?? '').replace(/\\(.)/g, '$1');
+    if (path && !libraries.some(known => known.toLowerCase() === path.toLowerCase())) libraries.push(path);
+  }
+  return libraries;
+}
+
+/**
+ * Finds the installed game in any Steam library: the library whose `appmanifest_<appid>.acf`
+ * exists, in the folder it names, as long as the game's executable is there.
+ */
+export async function findGameDirectory(
+  findSteam: () => Promise<string | undefined> = findSteamDirectory,
+): Promise<string | undefined> {
+  const steam = await findSteam();
+  if (!steam) return undefined;
+  for (const library of await steamLibraries(steam)) {
+    const manifest = await readText(join(library, 'steamapps', `appmanifest_${String(steamAppId)}.acf`));
+    if (manifest === undefined) continue;
+    const folder = /"installdir"\s+"([^"]+)"/.exec(manifest)?.[1] ?? gameFolderName;
+    const directory = join(library, 'steamapps', 'common', folder);
+    try {
+      if ((await stat(join(directory, gameExecutable))).isFile()) return directory;
+    } catch (error) {
+      if (errorCode(error) !== 'ENOENT' && errorCode(error) !== 'ENOTDIR') throw error;
+    }
+  }
+  return undefined;
+}
+
 export function schemaPath(steamDirectory: string): string {
   return join(steamDirectory, 'appcache', 'stats', `UserGameStatsSchema_${String(steamAppId)}.bin`);
 }

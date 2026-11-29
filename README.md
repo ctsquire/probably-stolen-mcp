@@ -1,34 +1,38 @@
 # Probably Stolen MCP
 
-A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https://store.steampowered.com/app/4348910/). It works with MCP clients that launch local servers over standard input and output. Reference tools work while the game is closed. Live tools communicate with an installed mod through the game's `ModData` folder and use the game's own methods.
+A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://store.steampowered.com/app/4348910/). It works with MCP clients that launch local servers over standard input and output. Reference tools work while the game is closed. Live tools communicate with an installed mod through the game's `ModData` folder and use the game's own methods.
 
-> This is an unofficial fan project. It is not affiliated with, endorsed by, or supported by Questing Goose Studio. You need your own legitimate copy of Probably Stolen to use the live tools, and the bridge mod is built locally against your installed game.
+> This is an unofficial fan project. It is not affiliated with, endorsed by, or supported by Questing Goose Studio. You need your own legitimate copy of Probably Stolen to use the live tools. The bridge is a mod loaded through the game's own Mods menu; it only uses the game's own actions and does not edit saves.
 
 ## Windows quick start
 
-1. Install Git, Node.js 22.18 or newer, and [Codex CLI](https://learn.chatgpt.com/docs/extend/mcp?surface=cli). In Steam, open the game's **Properties → Installed Files → Browse** to find the folder containing `Probably Stolen.exe`. Close the game before installing the bridge.
-2. Run these commands in PowerShell. For Claude Desktop or another client, follow the corresponding [client setup](#connect-to-claude-desktop) after installing the bridge.
+You need [Node.js](https://nodejs.org/) 22.18 or newer and the Steam version of Probably Stolen.
+
+1. Close the game, then install the bridge mod. This finds the game through Steam and copies the mod into its `Mods` folder:
 
    ```powershell
-   git clone https://github.com/ctsquire/probably-stolen-mcp.git
-   cd probably-stolen-mcp
-   npm.cmd ci
-   $gameDir = (Resolve-Path -LiteralPath (Read-Host 'Folder containing Probably Stolen.exe')).Path
-   .\game-bridge\build.ps1 -GameDirectory $gameDir -Install
-   $serverPath = (Resolve-Path -LiteralPath 'dist\main.js').Path
-   $nodePath = (Get-Command node.exe).Source
-   codex mcp add probably-stolen --env "PROBABLY_STOLEN_GAME_DIR=$gameDir" -- $nodePath $serverPath
+   npx -y probably-stolen-mcp install
    ```
 
-3. Launch the game. Under **Mods**, enable **Probably Stolen MCP Bridge**, then restart the game through Steam. This uses the game's [mod activation flow](https://github.com/dragonpan2/probably-stolen-modding#run-the-game-and-activate-the-mod). The bridge was tested with Windows build `0.46D`.
-4. Start a new Codex chat and ask it to call `get_live_shop`. At the game's main menu, expect `ok: true`, `bridgeVersion: 21` or higher, and `atMainMenu: true`. After loading a shop, expect the day, credits, and a `shopSession`.
+2. Start the game. Under **Mods**, enable **Probably Stolen MCP Bridge**, then restart the game through Steam (the game's [mod activation flow](https://github.com/dragonpan2/probably-stolen-modding#run-the-game-and-activate-the-mod)).
+3. Add the server to Claude Code:
+
+   ```powershell
+   claude mcp add probably-stolen -- cmd /c npx -y probably-stolen-mcp
+   ```
+
+   For Claude Desktop, see [Connect to Claude Desktop](#connect-to-claude-desktop).
+4. Start a new chat and ask Claude to call `get_live_shop`. At the game's main menu, expect `ok: true`, `bridgeVersion: 22` or higher, and `atMainMenu: true`. After loading a shop, expect the day, credits, and a `shopSession`.
+
+To update, close the game and run `npx -y probably-stolen-mcp@latest install` again; the server itself updates the next time your client starts it.
 
 | If you see | What to check |
 | --- | --- |
-| The client can't start the MCP | Run `node --version` and check that `dist\main.js` exists. If the tool is missing, check `codex mcp list` and start a new chat. |
-| The game install is unrecognized | Run `get_install_info` and set `PROBABLY_STOLEN_GAME_DIR` to the folder containing `Probably Stolen.exe`. |
+| The client can't start the MCP | Run `node --version` (22.18 or newer). In Claude Code, run `claude mcp list` and start a new chat. |
+| `install` cannot find the game | Set `PROBABLY_STOLEN_GAME_DIR` to the folder containing `Probably Stolen.exe` (in Steam: **Properties → Installed Files → Browse**) and run it again. |
+| `install` says to close the game | The game keeps the mod open while it runs. Quit it and run `install` again. |
 | The bridge did not start or respond | With the game running, check that the mod is enabled under **Mods** and restart after enabling it. If you set `PROBABLY_STOLEN_BRIDGE_DIR`, point it to the bridge's own folder under `ModData`. |
-| The bridge version is too old | Close the game, rerun the build with `-Install`, and restart. Update the TypeScript server and bridge together. |
+| The bridge version is too old | Close the game, run `npx -y probably-stolen-mcp@latest install`, and restart. |
 | The game did not confirm an action | Call `get_live_shop` and inspect the result before deciding whether to retry. The server requires that refresh before sending another gameplay command. |
 
 ## Tools
@@ -38,7 +42,7 @@ A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https:
 | `search_wiki` | Finds items, characters, mechanics, and guides on the [Probably Stolen Wiki](https://probablystolen.wiki.gg/). |
 | `get_wiki_page` | Returns item facts, section links, excerpts, and sample table rows. Pass `section` to focus on a heading such as `Obtaining`. |
 | `get_install_info` | Checks the configured game folder, finds Steam, and reports where achievement definitions will be read from. |
-| `list_achievements` | Reads achievement definitions from Steamâ€™s local cache. Set `includeHidden` to `true` to allow hidden entries. |
+| `list_achievements` | Reads achievement definitions from Steam’s local cache. Set `includeHidden` to `true` to allow hidden entries. |
 | `get_live_shop` | Reads day, credits, customer, available actions, and after-hours status, including departure blockers and search risks. |
 | `get_shop_report` | Reads the morning report tablet: upcoming events and their price effects, rent and buyout notices, wealth, attractiveness, perks, and nightly service costs. |
 | `call_next_customer` | Calls a customer when the game allows it. Requires the active shop token from `get_live_shop`. |
@@ -55,7 +59,7 @@ A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https:
 | `deliver_gun_order` | Hands over the gun for a custom gun order once every mandatory stat is met, at the quoted reward. |
 | `complete_trade` | Completes the currently negotiated purchase or sale, guarded by customer token and expected price. |
 | `trade_all` | Sells everything on the scale that the customer will buy, or buys everything a seller offers, with the negotiation panel's Sell All and Buy All buttons. |
-| `select_customer_offer` | Moves a sellerâ€™s offered item to the scale or selects an item already on the scale. |
+| `select_customer_offer` | Moves a seller’s offered item to the scale or selects an item already on the scale. |
 | `capture_screen` | Returns a screenshot of the running game as an image. |
 | `magnifier_action` | Enters, zooms, or leaves the magnifying-glass view of the current customer. |
 | `use_item` | Uses an owned item on its own, such as checking a water test strip. |
@@ -68,15 +72,15 @@ A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https:
 | `expose_claim` | Uses a notebook discovery, the newspaper, or the scale on a claim shown for the item being negotiated. |
 | `inspection_action` | Opens the close-up of a cigarette pack, food stamp, injector or other inspectable item, confronts the customer about an issue, or closes it. |
 | `appraise_item` | Quotes a value for an appraisal customer's item; the fee grows with accuracy. |
-| `bargain` | Offers a discount or markup, demands a discount, blackmails, or threatens an Aug through the Bargain window, reporting the gameâ€™s success and walk-out chances. |
-| `accept_wholesale` | Buys a sellerâ€™s whole offer at their wholesale discount. |
-| `barter_action` | Shows a bartering customerâ€™s other offers, or accepts the barter once the items they want are on the scale. |
+| `bargain` | Offers a discount or markup, demands a discount, blackmails, or threatens an Aug through the Bargain window, reporting the game’s success and walk-out chances. |
+| `accept_wholesale` | Buys a seller’s whole offer at their wholesale discount. |
+| `barter_action` | Shows a bartering customer’s other offers, or accepts the barter once the items they want are on the scale. |
 | `buy_information` | Pays an information dealer their quoted price. |
 | `dialogue_action` | Advances the current line or selects a displayed response. |
-| `pay_rent` | Selects the Landlordâ€™s pay-rent response at the quoted amount. |
-| `buy_property` | Selects the Landlordâ€™s buyout response at the quoted price. |
+| `pay_rent` | Selects the Landlord’s pay-rent response at the quoted amount. |
+| `buy_property` | Selects the Landlord’s buyout response at the quoted price. |
 | `phone_action` | Lists in-game contacts, dials a contact, or hangs up. |
-| `wild_network_action` | Lists available upgrades, buys at the quoted price, or closes Wildâ€™s Network. |
+| `wild_network_action` | Lists available upgrades, buys at the quoted price, or closes Wild’s Network. |
 | `select_outing_backpack` | Selects an owned backpack to equip on departure. |
 | `afterhours_action` | Visits the Dumping Ground, the Commissary, or Dr. Jackson. It also searches once at the Dumping Ground or returns to the shop. |
 | `commissary_action` | At the Commissary, lists the stock, buys with tokens, redeems food stamps, or cashes in winning lottery tickets. |
@@ -105,13 +109,13 @@ You can turn off live controls from the game's **Mods** menu. The bridge operate
 
 Replies leave out fields that are false, zero, empty, or absent: a missing flag means false, a missing number means 0, and a missing list means none. Numbers inside lists, such as a bargain's per-percent `successChance`, are kept. When a game update renames a private member the bridge reads, every reply carries `bridgeWarnings` naming it and what may be wrong as a result (bargain outcomes, ending details, or item tooltips).
 
-To try an item transfer, ask Codex to list your live inventory. Then name an item and where it should go, such as â€œMove one water filter to the front counter.â€ The game picks a legal slot in the destination. The tool returns the number of units it moved. Read the inventory again before each move because item and container IDs belong to the latest inventory snapshot.
+To try an item transfer, ask Codex to list your live inventory. Then name an item and where it should go, such as “Move one water filter to the front counter.” The game picks a legal slot in the destination. The tool returns the number of units it moved. Read the inventory again before each move because item and container IDs belong to the latest inventory snapshot.
 
 ## Scavenge after closing
 
 1. Close the shop and check `canVisitDumpingGround` in `get_live_shop`. Pick an item marked `canBeOutingBackpack` with `select_outing_backpack` if you want more carrying space.
 2. Call `afterhours_action` with `visit_dumping_ground`. Read the live shop until `outingLocation` is `dumping_ground` and the transition has finished.
-3. Check `canSearchDumpingGround`, `searchesLeft`, and the wound chances. Use `search_dumping_ground` for each search. List the inventory and move useful finds from **After-hours / Ground** to a pocket or your backpackâ€™s storage.
+3. Check `canSearchDumpingGround`, `searchesLeft`, and the wound chances. Use `search_dumping_ground` for each search. List the inventory and move useful finds from **After-hours / Ground** to a pocket or your backpack’s storage.
 4. Use `return_to_shop` and confirm arrival in `get_live_shop`. If you choose to leave items behind, pass the current `groundStacks` count as `leaveGroundCount`.
 
 For other outings, check `canVisitCommissary` or `canVisitDoctor`. The matching blocker fields explain when a route is unavailable. The game decides when each location is discovered and open.
@@ -156,7 +160,7 @@ Use a water scanner, chemical scanner, or plant analyser on an item with `use_it
 
 ## Bargain
 
-When `bargainAvailable` is true, `bargainOptions` lists the bargains the game offers this customer, each with its `percents` and, for each percent, the gameâ€™s `successChance` and `leaveChance`. A discount (when selling) or a buying markup (when buying) is always accepted and improves reputation gain. A markup or a buying discount can be refused or make the customer walk out. Blackmail works only on wanted customers and threaten only on Augs; both cost reputation when used on anyone else. Each bargain can be tried once per customer. Call `bargain`, read `bargainOutcome`, advance the reply with `dialogue_action`, then trade at the new negotiated price. `bargainBlockReason` explains when bargaining is unavailable, for example before the game introduces it.
+When `bargainAvailable` is true, `bargainOptions` lists the bargains the game offers this customer, each with its `percents` and, for each percent, the game’s `successChance` and `leaveChance`. A discount (when selling) or a buying markup (when buying) is always accepted and improves reputation gain. A markup or a buying discount can be refused or make the customer walk out. Blackmail works only on wanted customers and threaten only on Augs; both cost reputation when used on anyone else. Each bargain can be tried once per customer. Call `bargain`, read `bargainOutcome`, advance the reply with `dialogue_action`, then trade at the new negotiated price. `bargainBlockReason` explains when bargaining is unavailable, for example before the game introduces it.
 
 ## Wholesale, barter, and information dealers
 
@@ -176,25 +180,24 @@ For a suspected Aug, equip the unlocked shotgun with `shotgun_action` and the cu
 
 Read `dialogueChannel`, `dialogueLine`, and `dialogueChoices` in `get_live_shop`. Use `dialogue_action` with the current `dialogueToken` to advance a counter or phone line or choose a displayed response. If a seller has several items, use the current offer token and item ID to select one on the scale, then read its negotiated price before buying.
 
-`rentAmount`, `daysUntilRent`, and mortgage status come from the loaded save. On a rent visit, advance the Landlordâ€™s dialogue until `canPayRentNow` or `canBuyProperty` is true. Send the exact amount shown in `get_live_shop`. For a Loan Shark visit, use the responses the game displays. A buyout is complete when the game sets `propertyPaid`.
+`rentAmount`, `daysUntilRent`, and mortgage status come from the loaded save. On a rent visit, advance the Landlord’s dialogue until `canPayRentNow` or `canBuyProperty` is true. Send the exact amount shown in `get_live_shop`. For a Loan Shark visit, use the responses the game displays. A buyout is complete when the game sets `propertyPaid`.
 
-Use `phone_action` to list answering contacts and dial a number. After calling Joe Wildâ€™s assistant on `8376`, choose the response for browsing services. Once the Network is open, `wild_network_action` returns its upgrade list and prices. Purchases spend Wildâ€™s favor first and pay any remainder in credits.
+Use `phone_action` to list answering contacts and dial a number. After calling Joe Wild’s assistant on `8376`, choose the response for browsing services. Once the Network is open, `wild_network_action` returns its upgrade list and prices. Purchases spend Wild’s favor first and pay any remainder in credits.
 
 ## End a run
 
-When a run ends, `get_live_shop` sets `runEnded` with the gameâ€™s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `continue_playing` to keep going or `return_to_main_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.
+When a run ends, `get_live_shop` sets `runEnded` with the game’s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `continue_playing` to keep going or `return_to_main_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.
 
 ## Connect to Claude Desktop
 
-Run `npm.cmd ci` from the cloned repository, then add the server to `claude_desktop_config.json` (**Settings â†’ Developer â†’ Edit Config** in Claude Desktop) and restart Claude. Use your own paths; backslashes must be doubled in JSON.
+After installing the bridge (step 1 of the quick start), add the server to `claude_desktop_config.json` (**Settings → Developer → Edit Config** in Claude Desktop) and restart Claude:
 
 ```json
 {
   "mcpServers": {
     "probably-stolen": {
-      "command": "node",
-      "args": ["C:\\path\\to\\probably-stolen-mcp\\dist\\main.js"],
-      "env": { "PROBABLY_STOLEN_GAME_DIR": "C:\\path\\to\\Probably Stolen" }
+      "command": "npx",
+      "args": ["-y", "probably-stolen-mcp"]
     }
   }
 }
@@ -202,7 +205,7 @@ Run `npm.cmd ci` from the cloned repository, then add the server to `claude_desk
 
 ## Use another client or move the server
 
-On a fresh copy, install Node.js 22.18 or newer and run `npm ci` from the project folder. Configure your client to launch `node` with the absolute path to `dist/main.js` as its sole argument. Set `PROBABLY_STOLEN_GAME_DIR` in the server environment to the folder containing `Probably Stolen.exe`. Leave it unset if you only need the wiki and achievements. Set `STEAM_DIR` if Steam is not in its usual folder.
+Any MCP client that launches local servers over stdio can run `npx -y probably-stolen-mcp`. The server finds the game through Steam's library folders; set `PROBABLY_STOLEN_GAME_DIR` to the folder containing `Probably Stolen.exe` if it is installed elsewhere, and `STEAM_DIR` if Steam is not in its usual folder. The wiki and achievement tools work without the game.
 
 The server finds the bridge's request folder under `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData`. Set `PROBABLY_STOLEN_BRIDGE_DIR` to use a different folder, for example when the game runs under Proton.
 
@@ -222,18 +225,28 @@ CI does not compile the C# bridge (`game-bridge/`): it builds against the game's
 
 | Module | Responsibility |
 | --- | --- |
-| `src/main.ts` | Entry point: wires real dependencies and serves over stdio. |
+| `src/main.ts` | Entry point: serves over stdio, or runs the `install` command. |
+| `src/cli.ts` | The `install` command and its next-step instructions. |
+| `src/bridge-install.ts` | Copies the prebuilt bridge into the game's `Mods` folder. |
 | `src/server.ts` | Registers every MCP tool. |
 | `src/game-tools.ts` | Live tool schemas and their mapping to bridge commands. |
 | `src/bridge-client.ts` | File-based request queue shared with the game mod. |
 | `src/wiki.ts` | Wiki search and page parsing. |
 | `src/install.ts` | Local install and achievement lookups. |
 
-Build the game mod on Windows from your installed game assemblies. Run the following from the repository root with `$gameDir` set as above. The DLL goes to `game-bridge\bin`, which git ignores. `-Install` also copies it and `manifest.xml` into the gameâ€™s `Mods` folder, and refuses while the game is running.
+To work from a clone, run `npm ci` and `npm run build`, then point your client at `node <clone>\dist\main.js`. Build the game mod on Windows from your installed game assemblies. `build.ps1` finds the game through Steam, or takes `-GameDirectory`. The DLL goes to `game-bridge\bin`, which git ignores. `-Install` also copies it and `manifest.xml` into the game's `Mods` folder, and refuses while the game is running.
 
 ```powershell
-.\game-bridge\build.ps1 -GameDirectory $gameDir -Install
+.\game-bridge\build.ps1 -Install
 ```
+
+### Publish a release
+
+The npm package ships the prebuilt bridge, so publish from Windows with the game installed:
+
+1. Raise `BridgeVersion` in `ProbablyStolenMcpBridge.cs` and `ModVersion` in `manifest.xml` together when the bridge changes, and test it in the game.
+2. Run `npm run bundle-bridge`. It builds the bridge and copies it, the manifest and its version into `bridge/` (ignored by git).
+3. Run `npm publish`. `prepublishOnly` runs every check and refuses a package without a current bundled bridge.
 
 Change dependencies in `package.json`, then run **Update lockfile** from the repository's Actions tab to refresh `package-lock.json`.
 

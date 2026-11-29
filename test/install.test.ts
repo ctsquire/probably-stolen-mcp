@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { gameAchievementFile, openInstall } from '../src/install.ts';
-import { schemaPath, steamAppId } from '../src/steam.ts';
+import { findGameDirectory, schemaPath, steamAppId, steamLibraries } from '../src/steam.ts';
 import { schemaFixture } from './helpers/binary-kv-writer.ts';
 
 const gameDefinitions = [
@@ -43,7 +43,7 @@ describe('install', () => {
     const install = openInstall({ findSteam: noSteam });
     assert.deepEqual(await install.info(), {
       configured: false,
-      message: 'Set PROBABLY_STOLEN_GAME_DIR to identify the game install.',
+      message: 'Could not find Probably Stolen in your Steam libraries. Set PROBABLY_STOLEN_GAME_DIR to the folder containing Probably Stolen.exe.',
       steamDirectory: null,
       achievementSource: null,
     });
@@ -58,6 +58,7 @@ describe('install', () => {
 
     assert.deepEqual(await openInstall({ gameDirectory: game, findSteam: () => Promise.resolve(steam) }).info(), {
       configured: true,
+      directorySource: 'environment',
       directory: game,
       recognized: true,
       game: 'Probably Stolen',
@@ -65,6 +66,31 @@ describe('install', () => {
       steamDirectory: steam,
       achievementSource: { kind: 'steam', path: schemaPath(steam) },
     });
+  });
+
+  it('finds the game in a second Steam library when no folder is configured', async () => {
+    const steam = join(root, 'libraries-steam');
+    const library = join(root, 'libraries-second', 'Steam Library');
+    const game = join(library, 'steamapps', 'common', 'Probably Stolen');
+    await mkdir(join(steam, 'steamapps'), { recursive: true });
+    await writeFile(join(steam, 'steamapps', 'libraryfolders.vdf'),
+      `"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"${steam.replaceAll('\\', '\\\\')}"\n\t}\n\t"1"\n\t{\n\t\t"path"\t\t"${library.replaceAll('\\', '\\\\')}"\n\t}\n}\n`);
+    await writeGame(game, null);
+    await writeFile(join(library, 'steamapps', `appmanifest_${String(steamAppId)}.acf`), '"AppState"\n{\n\t"installdir"\t\t"Probably Stolen"\n}\n');
+
+    assert.deepEqual(await steamLibraries(steam), [steam, library]);
+    assert.equal(await findGameDirectory(() => Promise.resolve(steam)), game);
+    const info = await openInstall({ findSteam: () => Promise.resolve(steam) }).info();
+    assert.equal(info.directorySource, 'steam');
+    assert.equal(info.directory, game);
+    assert.equal(info.recognized, true);
+  });
+
+  it('ignores a library whose manifest names a folder without the game', async () => {
+    const steam = join(root, 'stale-steam');
+    await mkdir(join(steam, 'steamapps'), { recursive: true });
+    await writeFile(join(steam, 'steamapps', `appmanifest_${String(steamAppId)}.acf`), '"AppState" { "installdir" "Gone" }');
+    assert.equal(await findGameDirectory(() => Promise.resolve(steam)), undefined);
   });
 
   it('does not recognise a folder without the game', async () => {
