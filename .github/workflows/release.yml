@@ -56,8 +56,13 @@ jobs:
           path: release/
           if-no-files-found: error
 
+  windows:
+    uses: ./.github/workflows/windows-bundle.yml
+    permissions:
+      contents: read
+
   publish:
-    needs: verify
+    needs: [verify, windows]
     runs-on: ubuntu-latest
     permissions:
       id-token: write # npm trusted publishing and provenance
@@ -95,12 +100,20 @@ jobs:
         with:
           name: release
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-connect
+          path: windows-connect
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $GITHUB_REF_NAME already exists."
+            for path in windows-connect/*; do
+              if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "$(basename "$path")"; then
+                gh release upload "$GITHUB_REF_NAME" "$path" --repo "$GITHUB_REPOSITORY"
+              fi
+            done
           else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file release/notes.md --verify-tag
+            gh release create "$GITHUB_REF_NAME" windows-connect/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file release/notes.md --verify-tag
           fi
