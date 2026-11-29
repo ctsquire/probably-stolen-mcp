@@ -81,7 +81,8 @@ jobs:
           if npm view "probably-stolen-mcp@$VERSION" version >/dev/null 2>&1; then
             echo "probably-stolen-mcp@$VERSION is already on npm; skipping publish."
           else
-            npm publish "release/probably-stolen-mcp-$VERSION.tgz" --provenance --access public --ignore-scripts
+            # ./ keeps npm from reading "release/<file>" as a GitHub user/repo shorthand.
+            npm publish "./release/probably-stolen-mcp-$VERSION.tgz" --provenance --access public --ignore-scripts
           fi
 
   release:
