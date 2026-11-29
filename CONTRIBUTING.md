@@ -12,7 +12,7 @@ Bug reports, ideas and pull requests are welcome. Please open an [issue](https:/
 
 1. Run `npm ci`, then `npm run check` (type check, lint and tests). It must pass before you open a pull request.
 2. Server-only changes (`src/`) are covered by the unit tests and the fake game bridge in `test/helpers/fake-game.ts`. Add a test for new behaviour.
-3. Bridge changes (`game-bridge/`) need the game installed on Windows. Build with `.\game-bridge\build.ps1 -Install`, test in the running game, and say in the pull request what you tested. If the server depends on the new bridge, raise `BridgeVersion`, `ModVersion` in `manifest.xml` and `minimumBridgeVersion` in `src/version.ts` together.
+3. Bridge changes (`game-bridge/`) need the game installed on Windows. Build with `.\game-bridge\build.ps1 -Install`, test in the running game, and say in the pull request what you tested. Then run `npm run bundle-bridge` and commit the updated `bridge/` folder; CI fails if the bundle was not rebuilt from the current source. If the server depends on the new bridge, raise `BridgeVersion`, `ModVersion` in `manifest.xml` and `minimumBridgeVersion` in `src/version.ts` together.
 4. Add a line under the next version in [CHANGELOG.md](CHANGELOG.md).
 5. Update [docs/tools.md](docs/tools.md) or [docs/gameplay.md](docs/gameplay.md) when you add or change a tool. The gameplay guide is also served to clients as an MCP resource.
 

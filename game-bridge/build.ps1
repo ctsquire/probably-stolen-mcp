@@ -4,8 +4,8 @@ param(
     [string] $OutputPath = (Join-Path $PSScriptRoot 'bin\ProbablyStolenMcpBridge.dll'),
     # Also copy the DLL and manifest into the game's Mods folder. The game must be closed.
     [switch] $Install,
-    # Also copy the DLL, manifest and bridge version into the repository's bridge folder,
-    # which the npm package ships for `npx probably-stolen-mcp install`.
+    # Also copy the DLL, manifest, bridge version and source fingerprint into the repository's
+    # bridge folder, which is committed and which the npm package ships for `npx probably-stolen-mcp install`.
     [switch] $Bundle,
     # Extra compiler symbols, for example BRIDGE_FAULT_TEST for the error-reply test command.
     [string[]] $Define = @()
@@ -89,7 +89,9 @@ if ($Bundle) {
     Copy-Item -LiteralPath $OutputPath -Destination (Join-Path $bundleFolder 'ProbablyStolenMcpBridge.dll') -Force
     Copy-Item -LiteralPath $manifest -Destination (Join-Path $bundleFolder 'manifest.xml') -Force
     [IO.File]::WriteAllText((Join-Path $bundleFolder 'bridge-version.txt'), $version)
-    Write-Host "Bundled bridge version $version into $bundleFolder"
+    $sourceHash = & (Join-Path $PSScriptRoot 'source-hash.ps1')
+    [IO.File]::WriteAllText((Join-Path $bundleFolder 'bridge-source.sha256'), $sourceHash)
+    Write-Host "Bundled bridge version $version into $bundleFolder. Commit the bridge folder with your change."
 }
 
 if ($Install) {
