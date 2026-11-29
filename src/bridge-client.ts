@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { errorCode } from './errors.ts';
-import { minimumBridgeVersion, protocolVersion } from './version.ts';
+import { actionProtocolVersion, minimumBridgeVersion, readProtocolVersion } from './version.ts';
 
 export const bridgeId = 'probably_stolen_mcp_bridge';
 
@@ -13,7 +13,11 @@ export const bridgeId = 'probably_stolen_mcp_bridge';
 export const maxTimeoutMs = 15_000;
 
 /** Commands that only read state; a missing reply to these means the bridge is not running. */
-const readCommands = new Set(['status', 'inventory', 'list_saves', 'new_game_options', 'list_commissary', 'report', 'capture_screen']);
+const readCommands = new Set([
+  'status', 'inventory', 'list_saves', 'new_game_options', 'list_commissary', 'report', 'capture_screen',
+  'list_phone_contacts', 'list_wild_upgrades',
+]);
+const refreshAfterAction = 'The game did not confirm the action. Call get_live_shop and inspect the outcome before retrying.';
 
 const outdatedBridge = (found: string): string =>
   `The running game has ${found}, but this server needs bridge version ${String(minimumBridgeVersion)} or newer. ` +
@@ -26,11 +30,12 @@ const outdatedBridge = (found: string): string =>
 const retryableReadErrors = new Set(['ENOENT', 'EBUSY', 'EPERM', 'EACCES']);
 
 const replySchema = z.looseObject({
-  version: z.literal(protocolVersion),
+  version: z.number(),
   id: z.string(),
   ok: z.boolean(),
   bridgeVersion: z.number().optional(),
 });
+const bridgeInstanceSchema = z.string().regex(/^[a-f0-9]{32}$/);
 
 export type BridgeReply = { ok: boolean } & Record<string, unknown>;
 
@@ -53,7 +58,7 @@ export function defaultBridgeDirectory(): string {
 }
 
 /** Reads a reply file, returning undefined while it is missing, locked, or still being written. */
-async function readReply(path: string, id: string): Promise<BridgeReply | undefined> {
+async function readReply(path: string, id: string, version: number): Promise<BridgeReply | undefined> {
   let raw: string;
   try {
     raw = await readFile(path, 'utf8');
@@ -70,7 +75,7 @@ async function readReply(path: string, id: string): Promise<BridgeReply | undefi
   }
 
   const parsed = replySchema.safeParse(json);
-  if (!parsed.success) throw new Error('The game returned a response this server does not understand.');
+  if (!parsed.success || parsed.data.version !== version) throw new Error('The game returned a response this server does not understand.');
   if (parsed.data.id !== id) throw new Error('The game returned an unrelated response.');
   const { bridgeVersion } = parsed.data;
   if (bridgeVersion === undefined || bridgeVersion < minimumBridgeVersion) {
@@ -91,47 +96,74 @@ export function createBridgeClient(options: BridgeClientOptions = {}): BridgeCli
   const timeoutMs = Math.min(options.timeoutMs ?? 6_000, maxTimeoutMs);
   const pollMs = options.pollMs ?? 10;
   let queue: Promise<unknown> = Promise.resolve();
+  let needsStatus = false;
 
-  async function exchange(command: string, payload: Record<string, unknown>, signal?: AbortSignal): Promise<BridgeReply> {
+  async function exchange(
+    command: string, payload: Record<string, unknown>, signal?: AbortSignal, bridgeInstance?: string,
+  ): Promise<BridgeReply> {
     signal?.throwIfAborted();
+    const version = bridgeInstance === undefined ? readProtocolVersion : actionProtocolVersion;
     const id = randomUUID().replaceAll('-', '');
     const requestPath = join(directory, `request-${id}.json`);
     const temporaryPath = `${requestPath}.tmp`;
     const responsePath = join(directory, `response-${id}.json`);
     const expiresAtMs = Date.now() + timeoutMs;
     let written = false;
+    let published = false;
 
     try {
       try {
-        const body = JSON.stringify({ ...payload, version: protocolVersion, id, command, expiresAtMs });
+        const body = JSON.stringify({ ...payload, version, id, command, expiresAtMs, bridgeInstance });
         await writeFile(temporaryPath, body, { flag: 'wx' });
         written = true;
+        signal?.throwIfAborted();
         await rename(temporaryPath, requestPath);
+        published = true;
       } catch (error) {
         if (errorCode(error) === 'ENOENT') {
-          throw new Error('The in-game bridge has not started. Enable Probably Stolen MCP Bridge in Mods and restart the game.', { cause: error });
+          throw new Error(`The in-game bridge has not started. Expected its data folder at "${directory}". Check PROBABLY_STOLEN_BRIDGE_DIR or enable the mod in Mods and restart the game.`, { cause: error });
         }
         throw error;
       }
 
       while (Date.now() < expiresAtMs) {
         signal?.throwIfAborted();
-        const reply = await readReply(responsePath, id);
+        const reply = await readReply(responsePath, id, version);
         if (reply) return reply;
         await delay(pollMs, undefined, { signal });
       }
-      throw new Error(readCommands.has(command)
-        ? 'The in-game bridge did not respond. Check that the game is running and the bridge mod is active.'
-        : 'The game did not confirm the action. Read the live shop before trying another action.');
+      throw new Error('The in-game bridge did not respond. Check that the game is running, the bridge mod is enabled, and PROBABLY_STOLEN_BRIDGE_DIR points to its ModData folder if set.');
+    } catch (error) {
+      if (bridgeInstance === undefined || !published) throw error;
+      needsStatus = true;
+      if (signal?.aborted) throw error;
+      throw new Error(refreshAfterAction, { cause: error });
     } finally {
       if (written) await Promise.allSettled([requestPath, temporaryPath, responsePath].map(file => rm(file, { force: true })));
     }
   }
 
+  async function send(command: string, payload: Record<string, unknown>, signal?: AbortSignal): Promise<BridgeReply> {
+    if (readCommands.has(command)) {
+      const reply = await exchange(command, payload, signal);
+      if (command === 'status' && reply.ok && !reply.gameLoading && !reply.outingInTransit) needsStatus = false;
+      return reply;
+    }
+    if (needsStatus) throw new Error(refreshAfterAction);
+
+    // The preflight is read-only even at the menu, and runs inside the same queue as the action.
+    const info = await exchange('bridge_info', {}, signal);
+    const instance = bridgeInstanceSchema.safeParse(info.bridgeInstance);
+    if (!info.ok || !instance.success) throw new Error('The in-game bridge did not confirm compatibility. Restart the game with the current bridge.');
+    const reply = await exchange(command, payload, signal, instance.data);
+    if (reply.actionMayHaveRun === true) needsStatus = true;
+    return reply;
+  }
+
   return {
     directory,
     send(command, payload, signal) {
-      const run = queue.then(() => exchange(command, payload, signal));
+      const run = queue.then(() => send(command, payload, signal));
       queue = run.catch(() => undefined);
       return run;
     },

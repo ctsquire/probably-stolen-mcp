@@ -9,6 +9,7 @@ export type GameRequest = Record<string, unknown>;
 
 /** Returns the reply fields for a request, or undefined to leave it unanswered. */
 export type Responder = (request: GameRequest) => Record<string, unknown> | undefined;
+export const fakeBridgeInstance = 'b'.repeat(32);
 
 export type FakeGame = {
   directory: string;
@@ -44,7 +45,10 @@ export async function startFakeGame(respond: Responder = () => ({ ok: true })): 
         requests.push(request);
         const reply = respond(request);
         if (reply) {
-          await writeFile(join(directory, `response-${id}.json`), JSON.stringify({ version: 1, id, bridgeVersion: minimumBridgeVersion, ...reply }));
+          const info = request.command === 'bridge_info' ? { bridgeInstance: fakeBridgeInstance } : {};
+          await writeFile(join(directory, `response-${id}.json`), JSON.stringify({
+            version: request.version, id, bridgeVersion: minimumBridgeVersion, ...info, ...reply,
+          }));
         }
       }
       await delay(5);
