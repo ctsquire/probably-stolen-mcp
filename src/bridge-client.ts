@@ -24,7 +24,8 @@ class UnknownCommandError extends Error {}
 
 const outdatedBridge = (found: string): string =>
   `The running game has ${found}, but this server needs bridge version ${String(minimumBridgeVersion)} or newer. ` +
-  'Close the game, run game-bridge\\build.ps1 -GameDirectory <game folder> -Install, and start the game again.';
+  'Close the game, run `npx -y probably-stolen-mcp@latest install` (or, from a source checkout, ' +
+  'game-bridge\\build.ps1 -Install), and start the game again.';
 
 /**
  * Errors worth retrying while waiting for a reply: the file does not exist yet, or (on Windows)

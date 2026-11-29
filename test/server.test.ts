@@ -11,7 +11,8 @@ import { z } from 'zod';
 import { createBridgeClient } from '../src/bridge-client.ts';
 import { gameTools } from '../src/game-tools.ts';
 import { openInstall } from '../src/install.ts';
-import { createServer } from '../src/server.ts';
+import { guideUri } from '../src/guide.ts';
+import { createServer, readOnlyFromEnvironment } from '../src/server.ts';
 import { minimumBridgeVersion } from '../src/version.ts';
 import type { Wiki } from '../src/wiki.ts';
 import { startFakeGame, type FakeGame } from './helpers/fake-game.ts';
@@ -26,11 +27,17 @@ const wiki: Wiki = {
 describe('MCP server', () => {
   let game: FakeGame;
   let client: Client;
+  let listings = 0;
 
   before(async () => {
     game = await startFakeGame(request => {
       if (request.command === 'status' || request.command === 'report') return { ok: true, shopSession, reportOpen: true };
       if (request.command === 'call_next') return { ok: false, message: 'The counter is busy.' };
+      if (request.command === 'inventory') {
+        listings += 1;
+        return { ok: true, inventorySnapshot: String(listings).repeat(32).slice(0, 32), query: request.query, limit: request.limit };
+      }
+      if (request.command === 'move_item' && request.itemId === 99) return { ok: false, message: 'Read the live inventory again.' };
       if (request.command === 'capture_screen') {
         const screenshotFile = `screenshot-${String(request.id)}.jpg`;
         writeFileSync(join(game.directory, screenshotFile), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
@@ -125,12 +132,81 @@ describe('MCP server', () => {
     assert.equal(result.isError, true);
   });
 
+  it('returns the refreshed inventory, with the last listing filter, after a successful item move', async () => {
+    const inventorySnapshot = 'c'.repeat(32);
+    await client.callTool({ name: 'list_live_inventory', arguments: { query: 'water', limit: 10 } });
+    const moved = await client.callTool({
+      name: 'move_item', arguments: { shopSession, inventorySnapshot, itemId: 3, destinationId: 4 },
+    });
+    const inventory = z.object({ ok: z.literal(true), inventorySnapshot: z.string(), query: z.literal('water'), limit: z.literal(10) });
+    const reply = z.object({ ok: z.literal(true), command: z.literal('move_item'), inventory }).parse(moved.structuredContent);
+    assert.notEqual(reply.inventory.inventorySnapshot, inventorySnapshot);
+    assert.deepEqual(game.requests.slice(-3).map(request => request.command), ['bridge_info', 'move_item', 'inventory']);
+  });
+
+  it('does not list the inventory again after a refused item move', async () => {
+    const before = listings;
+    const refused = await client.callTool({
+      name: 'move_item', arguments: { shopSession, inventorySnapshot: 'c'.repeat(32), itemId: 99, destinationId: 4 },
+    });
+    assert.equal(refused.isError, true);
+    assert.equal(listings, before);
+    assert.equal(z.object({ inventory: z.unknown().optional() }).parse(refused.structuredContent).inventory, undefined);
+  });
+
+  it('serves the gameplay guide as resources and points to it in the instructions', async () => {
+    const { resources } = await client.listResources();
+    const uris = resources.map(({ uri }) => uri);
+    assert.ok(uris.includes(guideUri));
+    assert.ok(uris.includes(`${guideUri}/bargain`), uris.join(', '));
+    assert.match(client.getInstructions() ?? '', new RegExp(guideUri));
+
+    const section = await client.readResource({ uri: `${guideUri}/bargain` });
+    const [content] = z.array(z.object({ text: z.string(), mimeType: z.string() })).parse(section.contents);
+    assert.ok(content);
+    assert.match(content.text, /^## Bargain/);
+    assert.match(content.text, /successChance/);
+  });
+
   it('serves the reference tools', async () => {
     const search = await client.callTool({ name: 'search_wiki', arguments: { query: 'water' } });
     assert.deepEqual(search.structuredContent, { query: 'water', total: 5, results: [] });
 
     const info = await client.callTool({ name: 'get_install_info', arguments: {} });
     assert.equal(z.object({ configured: z.boolean() }).parse(info.structuredContent).configured, false);
+  });
+});
+
+describe('read-only mode', () => {
+  it('reads the environment switch', () => {
+    for (const value of [undefined, '', '0', 'false', 'No']) assert.equal(readOnlyFromEnvironment(value), false, String(value));
+    for (const value of ['1', 'true', 'yes']) assert.equal(readOnlyFromEnvironment(value), true, value);
+  });
+
+  it('offers only tools that cannot change the game', async () => {
+    const game = await startFakeGame(() => ({ ok: true }));
+    const server = createServer({
+      install: openInstall({ findSteam: () => Promise.resolve(undefined) }),
+      wiki,
+      bridge: createBridgeClient({ directory: game.directory, pollMs: 5 }),
+      readOnly: true,
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'read-only-test', version: '1.0.0' });
+    try {
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      const { tools } = await client.listTools();
+      const names = tools.map(({ name }) => name);
+      assert.ok(names.includes('get_live_shop'));
+      assert.ok(names.includes('list_live_inventory'));
+      for (const name of ['end_day', 'move_item', 'complete_trade', 'load_save_slot', 'quit_game']) assert.ok(!names.includes(name), name);
+      assert.ok(tools.every(tool => tool.annotations?.readOnlyHint === true));
+      assert.match(client.getInstructions() ?? '', /read-only mode/);
+      assert.doesNotMatch(client.getInstructions() ?? '', /end_day/);
+    } finally {
+      await client.close();
+      await game.stop();
+    }
   });
 });
 

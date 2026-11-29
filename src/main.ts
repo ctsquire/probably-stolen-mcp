@@ -3,7 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { createBridgeClient } from './bridge-client.ts';
 import { install, usage, verifyBundle } from './cli.ts';
 import { openInstall } from './install.ts';
-import { createServer } from './server.ts';
+import { createServer, readOnlyFromEnvironment } from './server.ts';
 import { createWiki } from './wiki.ts';
 
 const [command] = process.argv.slice(2);
@@ -13,6 +13,7 @@ if (command === undefined) {
     install: openInstall({ gameDirectory: process.env.PROBABLY_STOLEN_GAME_DIR }),
     wiki: createWiki(),
     bridge: createBridgeClient(),
+    readOnly: readOnlyFromEnvironment(),
   });
   await server.connect(new StdioServerTransport());
 } else if (command === 'install' || command === 'verify-bundle') {

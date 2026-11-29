@@ -24,6 +24,11 @@ export type GameTool = {
   annotations: ToolAnnotations;
   /** The reply names a screenshot (`screenshotFile`) in the bridge folder to return as an image. */
   returnsImage?: boolean;
+  /**
+   * A successful call changes item IDs, so the server lists the inventory again (with the filter of
+   * the last list_live_inventory call) and returns it as `inventory`, saving the client a round trip.
+   */
+  refreshesInventory?: boolean;
   /** Validates raw tool arguments and maps them to a bridge command. Throws on invalid input. */
   plan: (input: unknown) => CommandPlan;
 };
@@ -82,7 +87,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'move_item',
     title: 'Move an item between Probably Stolen containers',
-    description: 'Transfer an owned item or part of its stack into a different listed container using normal game placement rules. Omit quantity for the whole stack. Use matching IDs from the latest list_live_inventory result. Read the inventory again after every move, including a partial move. Only call this tool when the user requests gameplay.',
+    description: 'Transfer an owned item or part of its stack into a different listed container using normal game placement rules. Omit quantity for the whole stack. Use matching IDs from the latest list_live_inventory result. IDs change after every move: on success the reply\'s inventory field holds the refreshed listing (same filter as the last list_live_inventory) with the new IDs. After a refused or partial move, list the inventory again. Only call this tool when the user requests gameplay.',
     inputSchema: {
       shopSession: token,
       inventorySnapshot: token,
@@ -91,13 +96,14 @@ export const gameTools: GameTool[] = [
       quantity: z.int().min(1).max(2_147_483_647).optional(),
     },
     annotations: action,
+    refreshesInventory: true,
     plan: args => send('move_item', args),
   }),
 
   defineTool({
     name: 'use_item_on_item',
     title: 'Use one item on another',
-    description: 'Use an owned item on an inventory item or a current customer offer, as if dropping it onto that item in the game. Examples: pour a Jug of Water into a RAS Water Tank, cut a fish with a Kitchen Knife (the first use kills, the second butchers), or fit Scrap Metal to a Recirculating Aquaculture System. Pass itemId from list_live_inventory. For an inventory target pass targetItemId from that snapshot. To test a customer\'s water or chemicals, pass customerToken, offerToken and offerId from get_live_shop. The game refuses combinations it does not allow. Read the inventory again afterwards because item IDs change. Only call this tool when the user requests gameplay.',
+    description: 'Use an owned item on an inventory item or a current customer offer, as if dropping it onto that item in the game. Examples: pour a Jug of Water into a RAS Water Tank, cut a fish with a Kitchen Knife (the first use kills, the second butchers), or fit Scrap Metal to a Recirculating Aquaculture System. Pass itemId from list_live_inventory. For an inventory target pass targetItemId from that snapshot. To test a customer\'s water or chemicals, pass customerToken, offerToken and offerId from get_live_shop. The game refuses combinations it does not allow. Item IDs change afterwards: on success the reply\'s inventory field lists the inventory again with the new IDs. Only call this tool when the user requests gameplay.',
     inputSchema: {
       shopSession: token,
       inventorySnapshot: token,
@@ -108,6 +114,7 @@ export const gameTools: GameTool[] = [
       offerId: rowId.optional(),
     },
     annotations: destructive,
+    refreshesInventory: true,
     plan: args => {
       if (args.targetItemId !== undefined) {
         if (args.customerToken || args.offerToken || args.offerId) return { error: 'Choose either an inventory item or a customer offer as the target.' };
@@ -122,7 +129,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'fit_gun_mod',
     title: 'Fit a gun mod to a gun',
-    description: 'Fit an owned gun mod (sight, laser, suppressor, magazine, springs, and so on) into the first free compatible slot of a gun, as if dragging it onto the gun\'s mod window. Works on your own guns and on a customer\'s gun left for a service order. Inventory rows show each gun\'s current stats and each mod\'s slot and stat changes in details. To take a mod off, move it to the shop inventory with move_item. Read the inventory again afterwards because item IDs change. Only call this tool when the user requests gameplay.',
+    description: 'Fit an owned gun mod (sight, laser, suppressor, magazine, springs, and so on) into the first free compatible slot of a gun, as if dragging it onto the gun\'s mod window. Works on your own guns and on a customer\'s gun left for a service order. Inventory rows show each gun\'s current stats and each mod\'s slot and stat changes in details. To take a mod off, move it to the shop inventory with move_item. Item IDs change afterwards: on success the reply\'s inventory field lists the inventory again with the new IDs. Only call this tool when the user requests gameplay.',
     inputSchema: {
       shopSession: token,
       inventorySnapshot: token,
@@ -130,6 +137,7 @@ export const gameTools: GameTool[] = [
       targetItemId: rowId,
     },
     annotations: action,
+    refreshesInventory: true,
     plan: args => args.itemId === args.targetItemId
       ? { error: 'Choose a mod and a different gun.' }
       : send('fit_gun_mod', args),
@@ -147,7 +155,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'scratch_ticket',
     title: 'Scratch a Scratcher Ticket',
-    description: 'Scratch all three panels of an owned Scratcher Ticket, at the shop or at the Dumping Ground, using the game\'s own scratch logic (including the luck reroll when a fresh ticket is opened). A winning ticket is cashed in for its prize unless redeem is false. Pass itemId and inventorySnapshot from the latest list_live_inventory. The result says whether it won and how much. Read the inventory again afterwards because item IDs change. Only call this tool when the user requests gameplay.',
+    description: 'Scratch all three panels of an owned Scratcher Ticket, at the shop or at the Dumping Ground, using the game\'s own scratch logic (including the luck reroll when a fresh ticket is opened). A winning ticket is cashed in for its prize unless redeem is false. Pass itemId and inventorySnapshot from the latest list_live_inventory. The result says whether it won and how much. Item IDs change afterwards: on success the reply\'s inventory field lists the inventory again with the new IDs. Only call this tool when the user requests gameplay.',
     inputSchema: {
       shopSession: token,
       inventorySnapshot: token,
@@ -155,6 +163,7 @@ export const gameTools: GameTool[] = [
       redeem: z.boolean().default(true),
     },
     annotations: destructive,
+    refreshesInventory: true,
     plan: args => send('scratch_ticket', args),
   }),
 
@@ -223,6 +232,7 @@ export const gameTools: GameTool[] = [
     description: 'While the shop is closed, select an owned backpack from the latest list_live_inventory result. The item must have canBeOutingBackpack set. The game equips it when you leave.',
     inputSchema: { shopSession: token, inventorySnapshot: token, itemId: rowId },
     annotations: action,
+    refreshesInventory: true,
     plan: args => send('select_outing_backpack', args),
   }),
 
@@ -289,20 +299,28 @@ export const gameTools: GameTool[] = [
 
   defineTool({
     name: 'complete_trade',
-    title: 'Complete the current negotiated trade',
-    description: 'Buy or sell the currently negotiated item using the game rules. First inspect get_live_shop and provide the exact current customer token and price. Refresh after each attempt.',
-    inputSchema: { shopSession: token, customerToken: token, direction: z.enum(['buy', 'sell']), expectedPrice: price },
+    title: 'Complete a deal with the current customer at the quoted price',
+    description: 'Pay or receive the exact price get_live_shop quotes, with the current customerToken. Refresh afterwards. Actions: ' +
+      'buy or sell the negotiated item (canBuy or canSell; pass negotiatedPrice). ' +
+      'sell_all: sell everything on the Back counter (the scale) that the customer will buy (canSellAll; pass sellAllValue; customerBudget limits it, notBuyingReason explains a refused item). ' +
+      'buy_all: buy every item a seller offers together (canBuyAll; pass buyAllValue; buyAllBlockReason explains a refusal, and nothing moves when refused). ' +
+      'wholesale: buy a seller\'s whole offer at their wholesale discount (canAcceptWholesale; pass wholesalePrice). ' +
+      'information: pay an information dealer (canBuyInformation; pass infoPrice), then advance the dialogue to hear it. ' +
+      'Only call this tool when the user requests gameplay.',
+    inputSchema: {
+      shopSession: token,
+      customerToken: token,
+      action: z.enum(['buy', 'sell', 'buy_all', 'sell_all', 'wholesale', 'information']),
+      expectedPrice: price,
+    },
     annotations: action,
-    plan: ({ direction, ...args }) => send(direction === 'buy' ? 'buy_negotiated' : 'sell_negotiated', args),
-  }),
-
-  defineTool({
-    name: 'trade_all',
-    title: 'Sell or buy everything on the scale at once',
-    description: 'Use the negotiation panel\'s Sell All or Buy All button. To sell, first move the items to the Back counter (the scale); get_live_shop then shows sellAllValue (the total for items this customer will buy), customerBudget, and canSellAll; pass sellAllValue as expectedPrice. If a single item is refused, notBuyingReason says why. To buy, get_live_shop shows buyAllValue (the total for every item the seller is offering), canBuyAll, and buyAllBlockReason; pass buyAllValue as expectedPrice and every offered item is moved onto the scale and bought together. Nothing is moved when the purchase is refused. Refresh afterwards.',
-    inputSchema: { shopSession: token, customerToken: token, direction: z.enum(['buy', 'sell']), expectedPrice: price },
-    annotations: action,
-    plan: ({ direction, ...args }) => send(direction === 'buy' ? 'buy_all' : 'sell_all', args),
+    plan: ({ action: deal, ...args }) => {
+      const commands = {
+        buy: 'buy_negotiated', sell: 'sell_negotiated', buy_all: 'buy_all', sell_all: 'sell_all',
+        wholesale: 'accept_wholesale', information: 'buy_information',
+      } as const;
+      return send(commands[deal], args);
+    },
   }),
 
   defineTool({
@@ -326,15 +344,6 @@ export const gameTools: GameTool[] = [
   }),
 
   defineTool({
-    name: 'accept_wholesale',
-    title: 'Accept a seller\'s wholesale offer',
-    description: 'Buy everything a selling customer offers at their wholesale discount, as the Accept wholesale button does. get_live_shop shows wholesaleAvailable, wholesalePrice, wholesaleDiscount, and canAcceptWholesale; pass the current customerToken and wholesalePrice. Refresh afterwards. Only call this tool when the user requests gameplay.',
-    inputSchema: { shopSession: token, customerToken: token, expectedPrice: price },
-    annotations: action,
-    plan: args => send('accept_wholesale', args),
-  }),
-
-  defineTool({
     name: 'barter_action',
     title: 'Show another barter offer or accept a barter',
     description: 'For a bartering customer (barterActive in get_live_shop): barterText and barterItems describe what they offer, barterWants lists explicit conditions, barterItemPlacedResponse gives the customer\'s assessment of the items on the Back counter even when barterWants is empty, and barterSet / barterSetCount show which of their offers is on the counter. Use next or previous when canCycleBarter is true to show another offer. To accept, move the wanted items from your inventory to the Back counter with move_item until barterAcceptable is true, then use accept when canAcceptBarter is true. Refresh afterwards. Only call this tool when the user requests gameplay.',
@@ -344,15 +353,6 @@ export const gameTools: GameTool[] = [
       const commands = { next: 'next_barter_set', previous: 'previous_barter_set', accept: 'accept_barter' } as const;
       return send(commands[step], args);
     },
-  }),
-
-  defineTool({
-    name: 'buy_information',
-    title: 'Buy information from an information dealer',
-    description: 'Pay an information dealer (infoDealerActive in get_live_shop) when canBuyInformation is true, passing the current customerToken and infoPrice. Then advance the dialogue to hear the information. Only call this tool when the user requests gameplay.',
-    inputSchema: { shopSession: token, customerToken: token, expectedPrice: price },
-    annotations: action,
-    plan: args => send('buy_information', args),
   }),
 
   defineTool({
@@ -377,9 +377,10 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'use_item',
     title: 'Use an owned item on its own',
-    description: 'Use an item by itself, as clicking it in the game does, for example checking a water test strip. Containers do not need opening: list_live_inventory already lists their contents. Pass inventorySnapshot and itemId from list_live_inventory. Testing tools open a panel reported as testerOpen and testerText in get_live_shop. Read the inventory again afterwards. Only call this tool when the user requests gameplay.',
+    description: 'Use an item by itself, as clicking it in the game does, for example checking a water test strip. Containers do not need opening: list_live_inventory already lists their contents. Pass inventorySnapshot and itemId from list_live_inventory. Testing tools open a panel reported as testerOpen and testerText in get_live_shop. On success the reply\'s inventory field lists the inventory again with the new IDs. Only call this tool when the user requests gameplay.',
     inputSchema: { shopSession: token, inventorySnapshot: token, itemId: rowId },
     annotations: destructive,
+    refreshesInventory: true,
     plan: args => send('use_item', args),
   }),
 
@@ -394,28 +395,28 @@ export const gameTools: GameTool[] = [
 
   defineTool({
     name: 'label_item',
-    title: 'Relabel an owned item with the Labeler',
-    description: 'With a Labeler in your inventory, list an owned item\'s editable labels (omit category and condition) or set one: pass the label category and one of its option identifiers. Labels change what the item claims, for example water purity, which affects vending sales and how buyers react if they test it. Only call this tool when the user requests gameplay.',
+    title: 'Relabel or rename an owned item',
+    description: 'Pass inventorySnapshot and itemId from list_live_inventory. With a Labeler in your inventory: list shows the item\'s editable labels, and set changes one (pass the label category and one of its option identifiers). Labels change what the item claims, for example water purity, which affects vending sales and how buyers react if they test it. With a Blue Labeler: rename gives the item a custom name (pass name; an empty name clears it). Only call this tool when the user requests gameplay.',
     inputSchema: {
       shopSession: token,
       inventorySnapshot: token,
       itemId: rowId,
+      action: z.enum(['list', 'set', 'rename']),
       category: z.string().trim().min(1).max(80).optional(),
       condition: z.string().trim().min(1).max(80).optional(),
+      name: z.string().trim().max(40).optional(),
     },
     annotations: action,
-    plan: ({ category, condition, ...args }) => (category === undefined) !== (condition === undefined)
-      ? { error: 'Pass both category and condition to relabel, or neither to list the labels.' }
-      : send('label_item', { ...args, labelCategory: category, labelCondition: condition }),
-  }),
-
-  defineTool({
-    name: 'rename_item',
-    title: 'Rename an owned item with the Blue Labeler',
-    description: 'With a Blue Labeler in your inventory, give an owned item a custom name, or pass an empty name to clear it. Only call this tool when the user requests gameplay.',
-    inputSchema: { shopSession: token, inventorySnapshot: token, itemId: rowId, name: z.string().trim().max(40) },
-    annotations: action,
-    plan: ({ name, ...args }) => send('rename_item', { ...args, newName: name }),
+    plan: ({ action: step, category, condition, name, ...args }) => {
+      const labels = [category, condition].filter(value => value !== undefined).length;
+      if (step === 'rename') {
+        if (name === undefined || labels > 0) return { error: 'Pass only a name when renaming.' };
+        return send('rename_item', { ...args, newName: name });
+      }
+      if (name !== undefined) return { error: 'Pass a name only when renaming.' };
+      if (labels !== (step === 'set' ? 2 : 0)) return { error: 'Pass both category and condition to set a label, and neither to list them.' };
+      return send('label_item', { ...args, labelCategory: category, labelCondition: condition });
+    },
   }),
 
   defineTool({
@@ -437,21 +438,26 @@ export const gameTools: GameTool[] = [
   }),
 
   defineTool({
-    name: 'weigh_on_scale',
-    title: 'Weigh the item on the scale',
-    description: 'Click the shop scale with exactly one item on it, as the game does, when canWeighItem is true in get_live_shop. The item\'s real weight is written to the notebook (negotiatedItemFeatures notebook text), which can then disprove a weight claim with expose_claim. Only call this tool when the user requests gameplay.',
-    inputSchema: { shopSession: token },
+    name: 'claim_action',
+    title: 'Weigh the item on the scale or expose a false claim about it',
+    description: 'get_live_shop lists the claims the negotiation tablet shows for the item on the scale in negotiatedItemFeatures (featureId, section, claim, exposed) and what the notebook has discovered about each (discovered, notebook). ' +
+      'weigh: click the scale with exactly one item on it (canWeighItem); the real weight is written to the notebook, which can then disprove a weight claim. ' +
+      'expose: use the notebook entry, the newspaper, or the scale on a claim (pass negotiatedItemId as itemId, the featureId, and tool). A discovered notebook entry always works on its own claim; the newspaper and scale only work on claims they can disprove, and a wrong choice changes nothing. ' +
+      'Read the new negotiated price afterwards, and advance any confrontation dialogue. Only call this tool when the user requests gameplay.',
+    inputSchema: {
+      shopSession: token,
+      action: z.enum(['weigh', 'expose']),
+      itemId: z.int().min(1).optional(),
+      featureId: rowId.optional(),
+      tool: z.enum(['notebook', 'newspaper', 'scale']).optional(),
+    },
     annotations: action,
-    plan: args => send('weigh_item', args),
-  }),
-
-  defineTool({
-    name: 'expose_claim',
-    title: 'Expose a false claim about the item being negotiated',
-    description: 'get_live_shop lists the claims shown on the negotiation tablet for the item on the scale in negotiatedItemFeatures (section, claim, exposed) together with what the notebook has discovered about each (discovered, notebook). Use the notebook entry, the newspaper, or the scale on a claim, as selecting it and clicking the claim does. A discovered notebook entry always works on its own claim; the newspaper and scale only work on claims they can disprove, and a wrong choice changes nothing. Pass negotiatedItemId as itemId. Read the new negotiated price afterwards, and advance any confrontation dialogue. Only call this tool when the user requests gameplay.',
-    inputSchema: { shopSession: token, itemId: z.int().min(1), featureId: rowId, tool: z.enum(['notebook', 'newspaper', 'scale']) },
-    annotations: action,
-    plan: ({ itemId, featureId, tool: using, shopSession }) => send('expose_feature', { shopSession, featureItemId: itemId, featureId, exposeTool: using }),
+    plan: ({ action: step, itemId, featureId, tool: using, shopSession }) => {
+      const extras = [itemId, featureId, using].filter(value => value !== undefined).length;
+      if (step === 'weigh') return extras === 0 ? send('weigh_item', { shopSession }) : { error: 'Weighing takes no item, claim, or tool.' };
+      if (extras !== 3) return { error: 'To expose a claim, pass itemId, featureId, and tool.' };
+      return send('expose_feature', { shopSession, featureItemId: itemId, featureId, exposeTool: using });
+    },
   }),
 
   defineTool({
@@ -566,9 +572,9 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'buy_property',
     title: 'Buy the shop property outright',
-    description: 'Select the Landlord’s displayed buyout response and pay the exact propertyPrice from get_live_shop. Wait for canBuyProperty and verify propertyPaid after the action.',
+    description: 'Select the Landlord’s displayed buyout response and pay the exact propertyPrice from get_live_shop. This spends most of your credits and ends the run (you can continue playing afterwards), so only buy when the user asks. Wait for canBuyProperty and verify propertyPaid after the action.',
     inputSchema: { shopSession: token, expectedPrice: price },
-    annotations: action,
+    annotations: destructive,
     plan: args => send('buy_property', args),
   }),
 
@@ -617,12 +623,12 @@ export const gameTools: GameTool[] = [
   }),
 
   defineTool({
-    name: 'return_to_main_menu',
-    title: 'Return from the ending screen to the main menu',
-    description: 'After a run ends (runEnded in get_live_shop), return to the main menu when canReturnToMenu is true. Wait for get_live_shop to report the shop is unloaded before loading a save.',
-    inputSchema: { shopSession: token },
+    name: 'run_end_action',
+    title: 'Keep playing after an ending, or return to the main menu',
+    description: 'Only on the ending screen (runEnded in get_live_shop). continue: close the ending screen and keep playing the same run when canContinuePlaying is true, for example after buying the shop. return_to_menu: go to the main menu when canReturnToMenu is true, then wait for get_live_shop to report atMainMenu before loading a save. To leave a game that has not ended, use exit_to_main_menu instead. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, action: z.enum(['continue', 'return_to_menu']) },
     annotations: action,
-    plan: args => send('return_to_menu', args),
+    plan: ({ action: step, shopSession }) => send(step === 'continue' ? 'continue_playing' : 'return_to_menu', { shopSession }),
   }),
 
   defineTool({
@@ -632,15 +638,6 @@ export const gameTools: GameTool[] = [
     inputSchema: { shopSession: token },
     annotations: destructive,
     plan: args => send('exit_to_menu', args),
-  }),
-
-  defineTool({
-    name: 'continue_playing',
-    title: 'Keep playing after the ending',
-    description: 'After an ending that lets the run continue (canContinuePlaying in get_live_shop, for example after buying the shop), close the ending screen and keep playing the same run. Only call this tool when the user requests gameplay.',
-    inputSchema: { shopSession: token },
-    annotations: action,
-    plan: args => send('continue_playing', args),
   }),
 
   defineTool({

@@ -235,7 +235,7 @@ describe('bridge client', () => {
     const game = await startFakeGame(() => ({ ok: true, bridgeVersion: undefined }));
     try {
       const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
-      await assert.rejects(client.send('status', {}), /older bridge.*-Install/);
+      await assert.rejects(client.send('status', {}), /older bridge.*npx -y probably-stolen-mcp@latest install/);
     } finally {
       await game.stop();
     }

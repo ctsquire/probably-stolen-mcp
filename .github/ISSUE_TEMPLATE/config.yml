@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/ctsquire/probably-stolen-mcp#windows-quick-start
+    about: Check the troubleshooting table in the README first.

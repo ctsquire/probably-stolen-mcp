@@ -37,4 +37,9 @@ describe('version', () => {
     const manifest = z.object({ version: z.string() }).parse(JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')));
     assert.equal(serverVersion, manifest.version);
   });
+
+  it('has a CHANGELOG entry', async () => {
+    const changelog = await readFile(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+    assert.match(changelog, new RegExp(`^## ${serverVersion.replaceAll('.', '\\.')}\\b`, 'm'), `add a "## ${serverVersion}" section to CHANGELOG.md`);
+  });
 });

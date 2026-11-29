@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in the server, the bridge mod, or the install does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you asked the assistant to do, what it did, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reply
+    attributes:
+      label: Tool reply or error
+      description: The tool name and the reply or error text, if you have it. Include any bridgeWarnings.
+      render: json
+  - type: input
+    id: server-version
+    attributes:
+      label: Server version
+      description: Run `npx -y probably-stolen-mcp --help`; the first line shows it.
+    validations:
+      required: true
+  - type: input
+    id: bridge-version
+    attributes:
+      label: Bridge version
+      description: The bridgeVersion field in any get_live_shop reply.
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version
+      description: Shown on the main menu, or in list_save_slots.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Windows, Linux (Proton), Other]
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      description: For example Claude Code, Claude Desktop, or another client.

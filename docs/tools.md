@@ -24,25 +24,20 @@ Every tool the server offers, and how the live game controls behave. MCP clients
 | `end_day` | Sleeps, pays the nightly services, and advances to the next morning. Sleeping overwrites the current save, so this tool is marked destructive. Never sleep in a save opened only for testing or inspection. |
 | `fit_gun_mod` | Fits an owned gun mod into the first free compatible slot of a gun, including a customer's gun left for a service order. |
 | `deliver_gun_order` | Hands over the gun for a custom gun order once every mandatory stat is met, at the quoted reward. |
-| `complete_trade` | Completes the currently negotiated purchase or sale, guarded by customer token and expected price. |
-| `trade_all` | Sells everything on the scale that the customer will buy, or buys everything a seller offers, with the negotiation panel's Sell All and Buy All buttons. |
+| `complete_trade` | Completes a deal at the quoted price, guarded by the customer token: buy or sell the negotiated item, sell everything on the scale (`sell_all`), buy a seller's whole offer (`buy_all` or `wholesale`), or pay an information dealer (`information`). |
 | `select_customer_offer` | Moves a seller’s offered item to the scale or selects an item already on the scale. |
 | `capture_screen` | Returns a screenshot of the running game as an image. |
 | `magnifier_action` | Enters, zooms, or leaves the magnifying-glass view of the current customer. |
 | `use_item` | Uses an owned item on its own, such as checking a water test strip. |
 | `tester_action` | Confronts a customer with, or relabels your item to match, the result in an open testing panel, or closes it. |
-| `label_item` | Lists or changes an owned item's labels with the Labeler. |
-| `rename_item` | Renames an owned item with the Blue Labeler. |
+| `label_item` | Lists or changes an owned item's labels with the Labeler, or renames it with the Blue Labeler. |
 | `fill_request` | Delivers a faction request from the shop PC. |
 | `set_nightly_service` | Switches an optional nightly service on or off before sleeping. |
-| `weigh_on_scale` | Weighs the single item on the scale, writing its real weight to the notebook. |
-| `expose_claim` | Uses a notebook discovery, the newspaper, or the scale on a claim shown for the item being negotiated. |
+| `claim_action` | Weighs the single item on the scale (writing its real weight to the notebook), or uses a notebook discovery, the newspaper, or the scale on a claim shown for the item being negotiated. |
 | `inspection_action` | Opens the close-up of a cigarette pack, food stamp, injector or other inspectable item, confronts the customer about an issue, or closes it. |
 | `appraise_item` | Quotes a value for an appraisal customer's item; the fee grows with accuracy. |
 | `bargain` | Offers a discount or markup, demands a discount, blackmails, or threatens an Aug through the Bargain window, reporting the game’s success and walk-out chances. |
-| `accept_wholesale` | Buys a seller’s whole offer at their wholesale discount. |
 | `barter_action` | Shows a bartering customer’s other offers, or accepts the barter once the items they want are on the scale. |
-| `buy_information` | Pays an information dealer their quoted price. |
 | `dialogue_action` | Advances the current line or selects a displayed response. |
 | `pay_rent` | Selects the Landlord’s pay-rent response at the quoted amount. |
 | `buy_property` | Selects the Landlord’s buyout response at the quoted price. |
@@ -57,9 +52,8 @@ Every tool the server offers, and how the live game controls behave. MCP clients
 | `load_save_slot` | Loads a slot from `list_save_slots` from the main menu. |
 | `get_new_game_options` | Lists the starting scenarios, difficulties, and starting perks that a new game can use. |
 | `start_new_game` | Starts a new game from the main menu in a fresh save slot, choosing a scenario, difficulty, perks, and intro and endless options. |
-| `return_to_main_menu` | Returns from the game's ending screen to the main menu. |
+| `run_end_action` | On the ending screen, keeps playing the same run when the ending allows it (such as buying the shop), or returns to the main menu. |
 | `exit_to_main_menu` | Leaves the loaded game for the main menu like the pause menu does, discarding anything since the last save. |
-| `continue_playing` | Keeps playing the same run after an ending that allows it, such as buying the shop. |
 | `quit_game` | Exits the loaded game on explicit request. Changes since the last save are discarded. |
 
 Wiki tools need internet access and may describe a different game build. Achievement results describe unlock requirements and contain no player progress.
@@ -78,4 +72,10 @@ If the game did not confirm an action, call `get_live_shop` and inspect the resu
 
 Replies leave out fields that are false, zero, empty, or absent: a missing flag means false, a missing number means 0, and a missing list means none. Numbers inside lists, such as a bargain's per-percent `successChance`, are kept. When a game update renames a private member the bridge reads, every reply carries `bridgeWarnings` naming it and what may be wrong as a result (bargain outcomes, ending details, or item tooltips).
 
-To try an item transfer, ask Claude to list your live inventory. Then name an item and where it should go, such as “Move one water filter to the front counter.” The game picks a legal slot in the destination. The tool returns the number of units it moved. Read the inventory again before each move because item and container IDs belong to the latest inventory snapshot.
+To try an item transfer, ask Claude to list your live inventory. Then name an item and where it should go, such as “Move one water filter to the front counter.” The game picks a legal slot in the destination. The tool returns the number of units it moved. Item and container IDs belong to the latest inventory snapshot, so they change after every item action. A successful `move_item`, `use_item_on_item`, `use_item`, `fit_gun_mod`, `scratch_ticket` or `select_outing_backpack` reply therefore includes `inventory`: a fresh listing with the same filter as the last `list_live_inventory` call. Use its IDs for the next action. After a refused action, list the inventory again.
+
+## Resources and read-only mode
+
+The server also offers [docs/gameplay.md](gameplay.md) as MCP resources: the whole guide at `probably-stolen://guide/gameplay`, and each section at `probably-stolen://guide/gameplay/<section>`, for example `.../bargain` or `.../scavenge-after-closing`. The server instructions tell the model to read the matching section before a multi-step task.
+
+With `PROBABLY_STOLEN_READ_ONLY=1`, the server offers only tools marked read-only, so a client cannot change or save the game.

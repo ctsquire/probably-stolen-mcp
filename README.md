@@ -60,15 +60,41 @@ After installing the bridge (step 1 above), add the server to `claude_desktop_co
 }
 ```
 
-Any other MCP client that launches local servers over stdio can run `npx -y probably-stolen-mcp` the same way. Set `PROBABLY_STOLEN_GAME_DIR` if the game is not in a Steam library, `STEAM_DIR` if Steam is in an unusual folder, and `PROBABLY_STOLEN_BRIDGE_DIR` if the game's `ModData` folder is elsewhere (for example under Proton). The wiki and achievement tools work without the game.
+Any other MCP client that launches local servers over stdio can run `npx -y probably-stolen-mcp` the same way. Set `PROBABLY_STOLEN_GAME_DIR` if the game is not in a Steam library, `STEAM_DIR` if Steam is in an unusual folder, and `PROBABLY_STOLEN_BRIDGE_DIR` if the game's `ModData` folder is elsewhere (for example [under Proton](#linux-and-steam-deck-proton)). The wiki and achievement tools work without the game.
+
+## Look without touching your save
+
+To let Claude read the game without being able to change anything, start the server with `PROBABLY_STOLEN_READ_ONLY=1`. Only tools that read the game are offered: shop status, the report, inventory, saves, screenshots, the wiki and achievements. Actions such as trading, moving items, or sleeping (which saves) are not available at all.
+
+```powershell
+claude mcp add probably-stolen-readonly -e PROBABLY_STOLEN_READ_ONLY=1 -- cmd /c npx -y probably-stolen-mcp
+```
+
+In Claude Desktop, add `"env": { "PROBABLY_STOLEN_READ_ONLY": "1" }` to the server entry.
+
+## Linux and Steam Deck (Proton)
+
+The game runs under Proton and loads the bridge like on Windows. The server runs natively with Node.js. This setup has had less testing than Windows, so please [report](https://github.com/ctsquire/probably-stolen-mcp/issues) anything that doesn't work.
+
+1. Close the game and run `npx -y probably-stolen-mcp install`. It finds the game in your Steam libraries (`~/.steam/steam` or `~/.local/share/Steam`). On Linux it cannot check whether the game is running, so make sure it is closed.
+2. Enable the mod in the game's **Mods** menu and restart the game, as above.
+3. The game writes its mod data inside the Proton prefix, so point the server there:
+
+   ```sh
+   export PROBABLY_STOLEN_BRIDGE_DIR="$HOME/.steam/steam/steamapps/compatdata/4348910/pfx/drive_c/users/steamuser/AppData/LocalLow/Questing Goose Studio/Probably Stolen/ModData/probably_stolen_mcp_bridge"
+   claude mcp add probably-stolen -e PROBABLY_STOLEN_BRIDGE_DIR="$PROBABLY_STOLEN_BRIDGE_DIR" -- npx -y probably-stolen-mcp
+   ```
+
+   If the game is in a different Steam library, replace `$HOME/.steam/steam` with that library's folder. The folder appears once the game has run with the mod enabled.
 
 ## More
 
 - [Tools and live controls](docs/tools.md): every tool, and how live actions, hints and replies work.
 - [Playing through the tools](docs/gameplay.md): scavenging, gun orders, bargaining, rent day, and the other systems step by step.
 - [Development](docs/development.md): building the bridge, tests, and publishing a release.
+- [Changelog](CHANGELOG.md): what changed in each release.
 
-Bug reports and ideas are welcome in [Issues](https://github.com/ctsquire/probably-stolen-mcp/issues).
+Bug reports and ideas are welcome in [Issues](https://github.com/ctsquire/probably-stolen-mcp/issues). To contribute code, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
