@@ -17,7 +17,8 @@ CI does not compile the C# bridge (`game-bridge/`): it builds against the game's
 | `src/main.ts` | Entry point: serves over stdio, or runs the `install` command. |
 | `src/cli.ts` | The `install` command and its next-step instructions. |
 | `src/bridge-install.ts` | Copies the prebuilt bridge into the game's `Mods` folder. |
-| `src/server.ts` | Registers every MCP tool. |
+| `src/server.ts` | Registers every MCP tool and resource, refreshes the inventory after item actions, and applies read-only mode. |
+| `src/guide.ts` | Splits `docs/gameplay.md` into the guide resources. |
 | `src/game-tools.ts` | Live tool schemas and their mapping to bridge commands. |
 | `src/bridge-client.ts` | File-based request queue shared with the game mod. |
 | `src/wiki.ts` | Wiki search and page parsing. |
@@ -35,7 +36,11 @@ The npm package ships the prebuilt bridge, so publish from Windows with the game
 
 1. Raise `BridgeVersion` in `ProbablyStolenMcpBridge.cs` and `ModVersion` in `manifest.xml` together when the bridge changes, and test it in the game.
 2. Run `npm run bundle-bridge`. It builds the bridge and copies it, the manifest and its version into `bridge/` (ignored by git).
-3. Run `npm publish`. `prepublishOnly` runs every check and refuses a package without a current bundled bridge.
+3. Raise the version in `package.json` and `src/version.ts`, and add a `## <version>` section to `CHANGELOG.md`. The tests fail if any of these disagree.
+4. Run `npm publish`. `prepublishOnly` runs every check and refuses a package without a current bundled bridge.
+5. Push a tag such as `v0.12.0`. The **Release notes** workflow checks the tag against `package.json` and creates a GitHub release from that version's CHANGELOG section.
+
+`docs/gameplay.md` ships in the package because the server serves it as resources. Keep its `## ` headings stable: they are the resource URIs.
 
 Change dependencies in `package.json`, then run **Update lockfile** from the repository's Actions tab to refresh `package-lock.json`.
 

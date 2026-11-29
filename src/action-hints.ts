@@ -5,12 +5,12 @@ type ActionHint = { tool: string; reason: string; action?: string };
 // These commands return current shop state on success. Inventory moves can return
 // the state from before the move, so wait for a fresh status before giving guidance.
 const liveTools = new Set([
-  'get_live_shop', 'get_shop_report', 'start_new_game', 'load_save_slot', 'continue_playing',
+  'get_live_shop', 'get_shop_report', 'start_new_game', 'load_save_slot', 'run_end_action',
   'shop_day_action', 'end_day', 'dialogue_action', 'barter_action', 'afterhours_action',
   'call_next_customer', 'dismiss_current_customer', 'use_item', 'use_item_on_item', 'tester_action',
-  'select_customer_offer', 'weigh_on_scale', 'complete_trade', 'trade_all', 'bargain', 'accept_wholesale',
-  'buy_information', 'deliver_gun_order', 'pay_rent', 'buy_property', 'appraise_item', 'inspection_action',
-  'expose_claim', 'report_current_customer', 'shotgun_action',
+  'select_customer_offer', 'claim_action', 'complete_trade', 'bargain',
+  'deliver_gun_order', 'pay_rent', 'buy_property', 'appraise_item', 'inspection_action',
+  'report_current_customer', 'shotgun_action',
 ]);
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -33,8 +33,8 @@ export function actionHints(tool: string, shop: BridgeReply): ActionHint[] {
   }
   if (shop.runEnded === true) {
     const hints: ActionHint[] = [];
-    if (shop.canContinuePlaying === true) hints.push({ tool: 'continue_playing', reason: 'Carry on playing this run.' });
-    if (shop.canReturnToMenu === true) hints.push({ tool: 'return_to_main_menu', reason: 'Leave the ending screen for the main menu.' });
+    if (shop.canContinuePlaying === true) hints.push({ tool: 'run_end_action', action: 'continue', reason: 'Carry on playing this run.' });
+    if (shop.canReturnToMenu === true) hints.push({ tool: 'run_end_action', action: 'return_to_menu', reason: 'Leave the ending screen for the main menu.' });
     return hints;
   }
   if (shop.atMainMenu === true) {
@@ -120,7 +120,7 @@ function tradeHints(shop: BridgeReply): ActionHint[] {
     hints.push({ tool: 'inspection_action', action: 'inspect', reason: 'Look closely at an inspectable offer before trading for it.' });
   }
   if (shop.canWeighItem === true) {
-    hints.push({ tool: 'weigh_on_scale', reason: 'Record the weight of the item on the scale in the notebook.' });
+    hints.push({ tool: 'claim_action', action: 'weigh', reason: 'Record the weight of the item on the scale in the notebook.' });
   }
   if (shop.customerIntent === 'APPRAISAL_SERVICE' && offers.length > 0) {
     hints.push({ tool: 'appraise_item', reason: 'Quote a value for the item the customer brought.' });
@@ -129,25 +129,25 @@ function tradeHints(shop: BridgeReply): ActionHint[] {
     hints.push({ tool: 'deliver_gun_order', reason: 'The gun meets the order; pass gunOrderReward as expectedPrice.' });
   }
   if (shop.canBuyInformation === true) {
-    hints.push({ tool: 'buy_information', reason: 'Pay infoPrice to hear what the information dealer knows.' });
+    hints.push({ tool: 'complete_trade', action: 'information', reason: 'Pay infoPrice to hear what the information dealer knows.' });
   }
   if (shop.canAcceptWholesale === true) {
-    hints.push({ tool: 'accept_wholesale', reason: 'Buy the whole offer at wholesalePrice.' });
+    hints.push({ tool: 'complete_trade', action: 'wholesale', reason: 'Buy the whole offer at wholesalePrice.' });
   }
   if (shop.canBuyAll === true) {
-    hints.push({ tool: 'trade_all', action: 'buy', reason: 'Buy every offered item together; pass buyAllValue as expectedPrice.' });
+    hints.push({ tool: 'complete_trade', action: 'buy_all', reason: 'Buy every offered item together; pass buyAllValue as expectedPrice.' });
   }
   if (shop.canSellAll === true) {
-    hints.push({ tool: 'trade_all', action: 'sell', reason: 'Sell everything on the scale the customer wants; pass sellAllValue as expectedPrice.' });
+    hints.push({ tool: 'complete_trade', action: 'sell_all', reason: 'Sell everything on the scale the customer wants; pass sellAllValue as expectedPrice.' });
   }
   if (shop.bargainAvailable === true && rows(shop.bargainOptions).some(option => option.canOffer === true)) {
     hints.push({ tool: 'bargain', reason: 'Compare successChance and leaveChance in bargainOptions before adjusting the price.' });
   }
   if (shop.canBuy === true) {
-    hints.push({ tool: 'complete_trade', reason: 'To buy, use direction buy with the current customerToken and negotiatedPrice as expectedPrice.' });
+    hints.push({ tool: 'complete_trade', action: 'buy', reason: 'Buy the negotiated item with the current customerToken and negotiatedPrice as expectedPrice.' });
   }
   if (shop.canSell === true) {
-    hints.push({ tool: 'complete_trade', reason: 'To sell, use direction sell with the current customerToken and negotiatedPrice as expectedPrice.' });
+    hints.push({ tool: 'complete_trade', action: 'sell', reason: 'Sell the negotiated item with the current customerToken and negotiatedPrice as expectedPrice.' });
   }
   return hints;
 }

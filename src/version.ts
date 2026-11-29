@@ -1,5 +1,5 @@
 /** Kept in step with package.json; a unit test fails if the two drift apart. */
-export const serverVersion = '0.11.1';
+export const serverVersion = '0.12.0';
 
 /** Read requests can still reach older bridges to report the required upgrade. */
 export const readProtocolVersion = 1;

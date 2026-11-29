@@ -31,17 +31,17 @@ When a customer's `customerIntent` is `GUNSMITH`, `get_live_shop` shows the orde
 
 ## Sell or buy several items at once
 
-For a buying customer, `customerWants` lists the item types they buy and `customerRefuses` the types they turn down, as the negotiation panel's Interests and Restrictions rows do. `customerRestrictions` adds rules such as wanting variety or refusing contraband, and `customerAttractedBy` names the item or type that brought them in. To sell, move the items to the **Back counter**. `get_live_shop` reports `sellAllValue`, `customerBudget`, and `canSellAll`; call `trade_all` with `sell` and `sellAllValue`. When a single item is refused, `notBuyingReason` gives the game's reason. To buy a seller's whole offer, read `buyAllValue`, `canBuyAll`, and `buyAllBlockReason`, then call `trade_all` with `buy` and `buyAllValue` as `expectedPrice`. A refused purchase leaves the counters untouched.
+For a buying customer, `customerWants` lists the item types they buy and `customerRefuses` the types they turn down, as the negotiation panel's Interests and Restrictions rows do. `customerRestrictions` adds rules such as wanting variety or refusing contraband, and `customerAttractedBy` names the item or type that brought them in. To sell, move the items to the **Back counter**. `get_live_shop` reports `sellAllValue`, `customerBudget`, and `canSellAll`; call `complete_trade` with `sell_all` and `sellAllValue`. When a single item is refused, `notBuyingReason` gives the game's reason. To buy a seller's whole offer, read `buyAllValue`, `canBuyAll`, and `buyAllBlockReason`, then call `complete_trade` with `buy_all` and `buyAllValue` as `expectedPrice`. A refused purchase leaves the counters untouched.
 
 ## Check items and call out false claims
 
-Inventory rows and customer offers carry the game's hover tooltip in `details`: value, stolen or contraband status, condition, and stats. For the item on the scale, `negotiatedItemFeatures` lists the claims the negotiation tablet shows (`condition`, `market`, `bargain`) and what the notebook has discovered about each. Discover more by weighing with `weigh_on_scale` or using a tool on the item with `use_item_on_item` (for example a flashlight), then use `expose_claim` with the notebook, newspaper, or scale to correct a false claim and lower the price.
+Inventory rows and customer offers carry the game's hover tooltip in `details`: value, stolen or contraband status, condition, and stats. For the item on the scale, `negotiatedItemFeatures` lists the claims the negotiation tablet shows (`condition`, `market`, `bargain`) and what the notebook has discovered about each. Discover more by weighing with `claim_action` `weigh` or using a tool on the item with `use_item_on_item` (for example a flashlight), then use `claim_action` `expose` with the notebook, newspaper, or scale to correct a false claim and lower the price.
 
 Items marked `inspectable` open a close-up with `inspection_action`. `inspectionCloseUp` describes each part against the standard genuine design without saying whether the item is fake. For a customer's item, `confrontOptions` lists the issues you can raise; `confront` calls one out and the game judges it. An appraisal customer (`customerIntent` `APPRAISAL_SERVICE`) pays for a quote with `appraise_item`.
 
 ## Test water and chemicals
 
-Use a water scanner, chemical scanner, or plant analyser on an item with `use_item_on_item`, or check a water test strip with `use_item`. `get_live_shop` then reports the open panel in `testerOpen` and its text in `testerText`. `tester_action` confronts the customer with the result, relabels your own item to match it, or closes the panel. With a Labeler, `label_item` changes what an item's label claims; with a Blue Labeler, `rename_item` gives it a custom name.
+Use a water scanner, chemical scanner, or plant analyser on an item with `use_item_on_item`, or check a water test strip with `use_item`. `get_live_shop` then reports the open panel in `testerOpen` and its text in `testerText`. `tester_action` confronts the customer with the result, relabels your own item to match it, or closes the panel. With a Labeler, `label_item` changes what an item's label claims; with a Blue Labeler, `label_item` `rename` gives it a custom name.
 
 ## Run the shop between customers
 
@@ -55,7 +55,7 @@ When `bargainAvailable` is true, `bargainOptions` lists the bargains the game of
 
 ## Wholesale, barter, and information dealers
 
-A seller offering a wholesale deal sets `wholesaleAvailable`, `wholesalePrice`, and `wholesaleDiscount`; accept it with `accept_wholesale`. A bartering customer sets `barterActive`: `barterText` and `barterItems` describe the offer and `barterWants` lists explicit requirements when available. `barterItemPlacedResponse` gives the customer's assessment of what is on the Back counter. Use `barter_action` with `next` or `previous` to see their other offers, move the wanted items to the **Back counter**, and `accept` once `canAcceptBarter` is true. An information dealer sets `infoDealerActive` and `infoPrice`; pay with `buy_information` and advance the dialogue to hear it.
+A seller offering a wholesale deal sets `wholesaleAvailable`, `wholesalePrice`, and `wholesaleDiscount`; accept it with `complete_trade` `wholesale`. A bartering customer sets `barterActive`: `barterText` and `barterItems` describe the offer and `barterWants` lists explicit requirements when available. `barterItemPlacedResponse` gives the customer's assessment of what is on the Back counter. Use `barter_action` with `next` or `previous` to see their other offers, move the wanted items to the **Back counter**, and `accept` once `canAcceptBarter` is true. An information dealer sets `infoDealerActive` and `infoPrice`; pay with `complete_trade` `information` and advance the dialogue to hear it.
 
 ## Shop at the Commissary
 
@@ -77,4 +77,4 @@ Use `phone_action` to list answering contacts and dial a number. After calling J
 
 ## End a run
 
-When a run ends, `get_live_shop` sets `runEnded` with the game’s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `continue_playing` to keep going or `return_to_main_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.
+When a run ends, `get_live_shop` sets `runEnded` with the game’s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `run_end_action` with `continue` to keep going or `return_to_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { actionHints } from '../src/action-hints.ts';
 import { gameTools } from '../src/game-tools.ts';
@@ -47,9 +48,9 @@ describe('live action hints', () => {
   it('guides offer selection, weighing, and a trade at the current quoted price', () => {
     assert.deepEqual(commands({ hasCustomer: true, customerOffers: [{ canSelect: true }] }), ['select_customer_offer']);
     assert.deepEqual(commands({ hasCustomer: true, customerOffers: [{ canSelect: true, selected: true }], canWeighItem: true, canBuy: true },
-      'select_customer_offer'), ['weigh_on_scale', 'complete_trade']);
+      'select_customer_offer'), ['claim_action weigh', 'complete_trade buy']);
     assert.deepEqual(commands({ outingLocation: 'dr_jackson', canBuy: true, canReturnToShop: true }), [
-      'complete_trade', 'afterhours_action return_to_shop',
+      'complete_trade buy', 'afterhours_action return_to_shop',
     ]);
   });
 
@@ -63,11 +64,11 @@ describe('live action hints', () => {
 
   it('points to every deal the counter currently allows', () => {
     assert.deepEqual(commands({ hasCustomer: true, canDeliverGunOrder: true }), ['deliver_gun_order']);
-    assert.deepEqual(commands({ hasCustomer: true, canBuyInformation: true }, 'bargain'), ['buy_information']);
+    assert.deepEqual(commands({ hasCustomer: true, canBuyInformation: true }, 'bargain'), ['complete_trade information']);
     assert.deepEqual(commands({ hasCustomer: true, canAcceptWholesale: true, canBuyAll: true, customerOffers: [{ canSelect: true }] }), [
-      'select_customer_offer', 'accept_wholesale', 'trade_all buy',
+      'select_customer_offer', 'complete_trade wholesale', 'complete_trade buy_all',
     ]);
-    assert.deepEqual(commands({ hasCustomer: true, canSellAll: true, canSell: true }, 'trade_all'), ['trade_all sell', 'complete_trade']);
+    assert.deepEqual(commands({ hasCustomer: true, canSellAll: true, canSell: true }, 'complete_trade'), ['complete_trade sell_all', 'complete_trade sell']);
     assert.deepEqual(commands({ hasCustomer: true, bargainAvailable: true, bargainOptions: [{ canOffer: false }, { canOffer: true }] }), ['bargain']);
     assert.deepEqual(commands({ hasCustomer: true, bargainAvailable: true, bargainOptions: [{ canOffer: false }] }), []);
     assert.deepEqual(commands({ hasCustomer: true, customerIntent: 'APPRAISAL_SERVICE', customerOffers: [{ inspectable: true }] }), [
@@ -88,9 +89,29 @@ describe('live action hints', () => {
 
   it('shows only ending controls at a run end and skips stale or failed action replies', () => {
     const ending = { runEnded: true, canReturnToMenu: true, canCallNext: true };
-    assert.deepEqual(commands(ending), ['return_to_main_menu']);
-    assert.deepEqual(commands({ ...ending, canContinuePlaying: true }), ['continue_playing', 'return_to_main_menu']);
+    assert.deepEqual(commands(ending), ['run_end_action return_to_menu']);
+    assert.deepEqual(commands({ ...ending, canContinuePlaying: true }), ['run_end_action continue', 'run_end_action return_to_menu']);
     assert.deepEqual(commands({ ok: false, reportOpen: true }), []);
     assert.deepEqual(commands({ barterActive: true, canAcceptBarter: true }, 'move_item'), []);
+  });
+});
+
+describe('action hint contract with the C# bridge', () => {
+  it('only reads reply fields the bridge declares', async () => {
+    const hintSource = await readFile(new URL('../src/action-hints.ts', import.meta.url), 'utf8');
+    const directory = new URL('../game-bridge/', import.meta.url);
+    const csharp = (await Promise.all((await readdir(directory))
+      .filter(file => file.endsWith('.cs'))
+      .map(file => readFile(new URL(file, directory), 'utf8')))).join('\n');
+
+    const fields = new Set([
+      ...[...hintSource.matchAll(/\b(?:shop|offer|option|choice)\.(\w+)/g)].map(match => match[1] ?? ''),
+      ...[...hintSource.matchAll(/\['(\w+)', '/g)].map(match => match[1] ?? ''),
+    ]);
+    fields.delete('ok');
+    assert.ok(fields.size > 30, `found only ${String(fields.size)} fields; the extraction pattern is out of date`);
+    for (const field of fields) {
+      assert.match(csharp, new RegExp(`public\\s+[\\w<>\\[\\],\\s]+?\\b${field}\\s*(;|=)`), `action-hints reads ${field}, which no bridge reply class declares`);
+    }
   });
 });

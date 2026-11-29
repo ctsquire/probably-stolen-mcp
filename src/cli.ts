@@ -13,7 +13,8 @@ export const usage = `probably-stolen-mcp ${serverVersion}
   probably-stolen-mcp install    Install the in-game bridge mod into your Probably Stolen folder.
   probably-stolen-mcp --help     Show this help.
 
-The game folder is found through Steam. Set PROBABLY_STOLEN_GAME_DIR to use another folder.`;
+The game folder is found through Steam. Set PROBABLY_STOLEN_GAME_DIR to use another folder.
+Set PROBABLY_STOLEN_READ_ONLY=1 to offer only tools that read the game and cannot change a save.`;
 
 /** The command that adds this server to Claude Code. Native Windows needs cmd /c to run npx. */
 export function claudeCodeCommand(platform: NodeJS.Platform = process.platform): string {

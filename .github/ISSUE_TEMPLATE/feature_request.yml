@@ -1,0 +1,16 @@
+name: Feature request
+description: A game system the tools cannot handle yet, or a way to make them easier to use
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want to do
+      description: What you would ask the assistant, and what happens now.
+    validations:
+      required: true
+  - type: textarea
+    id: game-system
+    attributes:
+      label: How the game does it
+      description: The in-game steps a player takes, so the bridge can mirror the game's own action.

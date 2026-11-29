@@ -1,0 +1,21 @@
+# Changelog
+
+Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
+
+## 0.12.0
+
+Bridge: version 22 or newer (unchanged).
+
+- **Fewer, clearer tools (51 → 45 game tools).** Related tools with the same safety level are merged, each with an `action` selector that the action hints name:
+  - `complete_trade` now takes `action` (`buy`, `sell`, `buy_all`, `sell_all`, `wholesale`, `information`) instead of `direction`, and replaces `trade_all`, `accept_wholesale` and `buy_information`.
+  - `label_item` takes `action` (`list`, `set`, `rename`) and replaces `rename_item`.
+  - `claim_action` (`weigh`, `expose`) replaces `weigh_on_scale` and `expose_claim`.
+  - `run_end_action` (`continue`, `return_to_menu`) replaces `continue_playing` and `return_to_main_menu`, which was easy to confuse with `exit_to_main_menu`.
+- **Fewer round trips for item actions.** After a successful `move_item`, `use_item_on_item`, `use_item`, `fit_gun_mod`, `scratch_ticket` or `select_outing_backpack`, the reply includes `inventory`: a fresh `list_live_inventory` result using the filter of your last listing, with the new item IDs. If that listing fails, the reply carries `inventoryRefreshError` instead and the action still counts as done.
+- **Gameplay guide as MCP resources.** `docs/gameplay.md` is served at `probably-stolen://guide/gameplay`, with each section at `probably-stolen://guide/gameplay/<section>`, and the server instructions point to it.
+- **Read-only mode.** Set `PROBABLY_STOLEN_READ_ONLY=1` to offer only tools that read the game, so a client cannot change a save it was asked to inspect.
+- `buy_property` is now marked destructive, so clients that confirm destructive tools ask first.
+- The "bridge too old" error now tells npm users to run `npx -y probably-stolen-mcp@latest install` instead of the source build script.
+- A unit test now checks that every reply field the action hints read is declared by the C# bridge.
+
+Releases before 0.12.0 are listed on [npm](https://www.npmjs.com/package/probably-stolen-mcp?activeTab=versions) and in the git history.

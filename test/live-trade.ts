@@ -145,7 +145,7 @@ try {
   const { negotiatedPrice: price, credits } = quote;
   assert.ok(price !== undefined && price > 0 && credits !== undefined);
   const before = await inventoryQuantity(offer.name);
-  const trade = { shopSession, customerToken, direction: 'buy', expectedPrice: price };
+  const trade = { shopSession, customerToken, action: 'buy', expectedPrice: price };
 
   const staleQuote = await call('complete_trade', { ...trade, expectedPrice: price - 1 }, false);
   assert.match(staleQuote.message ?? '', /customer, item, or price changed/i);
