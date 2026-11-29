@@ -32,6 +32,12 @@ To work from a clone, run `npm ci` and `npm run build`, then point your client a
 
 ## Publish a release
 
+The Windows packaging job builds a single x64 MCP bundle and exercises the extracted server with a simulated game and an empty PATH. The tag workflow attaches the tested bundle and `connect.ps1` to the GitHub release. To test locally, run `npm run build`, then `./windows/pack.ps1 -OutputDirectory ../release` in PowerShell 7 and `node test/windows-bundle.ts ../release/probably-stolen-win-x64.mcpb`.
+
+For the public Workshop rollout, update the description of existing item `3848134342` with the README's connection instruction and Claude Desktop download link after the assets are available. Verify each supported client on a clean Windows installation by subscribing through Steam, enabling the mod, approving file access, restarting, and checking `get_live_shop` at the main menu. Record which client returned `atMainMenu: true`.
+
+The bridge still needs the game's `files` capability. Request and response bodies already use per-mod storage. Stale-file cleanup reads timestamps, screenshot capture uses `ScreenCapture` and renames a temporary file so readers only see a complete JPEG, and the menu checks whether game save slots exist outside per-mod storage. Moving exchange cleanup alone would still leave the other scanner-visible uses. Removing the prompt requires supported replacements and testing the rebuilt DLL with the game's scanner, screenshot reader and save-slot checks.
+
 Releases are published by CI from a tag, not from your machine:
 
 1. If the bridge changed: raise `BridgeVersion` in `ProbablyStolenMcpBridge.cs` and `ModVersion` in `manifest.xml` together, run `npm run bundle-bridge` on Windows with the game installed, test it in the game, and commit the updated `bridge/` folder in the same pull request.
