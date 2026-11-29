@@ -2,7 +2,9 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
-## Unreleased
+## 0.14.0
+
+Bridge: version 26 is the current Workshop build.
 
 - Windows Workshop subscribers can connect Codex or Claude Code with a pasteable instruction and install a Claude Desktop extension. All three use the same release bundle with its own runtime.
 
