@@ -11,4 +11,4 @@ export const actionProtocolVersion = 2;
  * Oldest bridge (`BridgeVersion` in ProbablyStolenMcpBridge.cs) that handles every command and
  * field this server sends. Raise it whenever a tool depends on a newer bridge.
  */
-export const minimumBridgeVersion = 22;
+export const minimumBridgeVersion = 24;

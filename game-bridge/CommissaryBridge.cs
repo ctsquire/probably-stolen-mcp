@@ -14,6 +14,7 @@ namespace ProbablyStolenMcpBridge
 
         internal static void FillStatus(BridgeReply reply, PlayerStore store)
         {
+            reply.commissaryTokens = 0;
             if (reply.outingLocation != LocationId || store.commissaryData == null) return;
             reply.commissaryTokens = store.commissaryData.redeemedCredit;
         }

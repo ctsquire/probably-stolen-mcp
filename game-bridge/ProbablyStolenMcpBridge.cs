@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using UnityEngine;
 
@@ -37,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 23;
+        private const int BridgeVersion = 24;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -61,6 +63,8 @@ namespace ProbablyStolenMcpBridge
         private readonly DialogueBridge dialogue = new DialogueBridge();
         private readonly OfferBridge offers = new OfferBridge();
         private readonly MenuBridge mainMenu = new MenuBridge();
+        /// <summary>Request files that could not be read or deleted, logged once each until the next cleanup.</summary>
+        private readonly HashSet<string> unreadableRequests = new HashSet<string>();
 
         private void OnEnable()
         {
@@ -99,6 +103,7 @@ namespace ProbablyStolenMcpBridge
             statusOverlay.Clear();
             security.Reset();
             dialogue.Reset();
+            DealBridge.Reset();
             offers.Reset();
         }
 
@@ -124,28 +129,48 @@ namespace ProbablyStolenMcpBridge
                 string id = file.Substring(8, file.Length - 13);
                 Guid ignored;
                 if (!Guid.TryParseExact(id, "N", out ignored)) continue;
-                ProcessRequest(file, id);
-                break;
+                // A file that cannot be read or deleted yet (a scanner may hold it) must not block
+                // the requests behind it; it is retried on the next poll.
+                if (ProcessRequest(file, id)) break;
             }
         }
 
-        private void ProcessRequest(string file, string id)
+        /// <summary>Handles one request file. Returns false when the file could not be read and deleted yet.</summary>
+        private bool ProcessRequest(string file, string id)
         {
+            string content;
+            try
+            {
+                content = ModHelper.ReadModDataFileText(ModId, file);
+                // Deleting before acting means a request can never run twice.
+                if (!ModHelper.DeleteModDataFile(ModId, file)) return false;
+            }
+            catch (Exception error)
+            {
+                if (unreadableRequests.Add(file) && Log != null) Log.Error(error);
+                return false;
+            }
+
             BridgeRequest accepted = null;
             try
             {
-                string content = ModHelper.ReadModDataFileText(ModId, file);
-                if (!ModHelper.DeleteModDataFile(ModId, file)) return;
-                if (string.IsNullOrEmpty(content) || content.Length > MaxReadableRequestLength) return;
+                if (string.IsNullOrEmpty(content) || content.Length > MaxReadableRequestLength) return true;
 
                 var request = JsonUtility.FromJson<BridgeRequest>(content);
                 long now = (long)(DateTime.UtcNow - Epoch).TotalMilliseconds;
-                if (request == null || (request.version != ReadProtocolVersion && request.version != ActionProtocolVersion) || request.id != id ||
-                    request.expiresAtMs <= now || request.expiresAtMs > now + 15000) return;
+                if (request == null || request.id != id || request.expiresAtMs <= now || request.expiresAtMs > now + 15000) return true;
 
                 accepted = request;
                 BridgeReply reply;
-                if (content.Length > MaxRequestLength)
+                if (request.version != ReadProtocolVersion && request.version != ActionProtocolVersion)
+                {
+                    // Answer instead of letting the caller time out. The reply carries the caller's
+                    // version, so a newer server can read it and report this bridge's version.
+                    reply = NewReply(request);
+                    reply.message = "This bridge (version " + N(BridgeVersion) + ") does not understand protocol version " +
+                        N(request.version) + ". Close the game and run npx -y probably-stolen-mcp@latest install.";
+                }
+                else if (content.Length > MaxRequestLength)
                 {
                     // Refused before running, so the caller hears why instead of timing out.
                     reply = NewReply(request);
@@ -175,6 +200,7 @@ namespace ProbablyStolenMcpBridge
                 if (Log != null) Log.Error(error);
                 if (accepted != null) WriteErrorReply(accepted, error);
             }
+            return true;
         }
 
         private static bool IsReadCommand(string command)
@@ -228,6 +254,7 @@ namespace ProbablyStolenMcpBridge
         private void CleanUpStaleFiles()
         {
             nextCleanup = Time.unscaledTime + CleanupIntervalSeconds;
+            unreadableRequests.Clear();
             try
             {
                 string folder = ModHelper.GetModDataFolder(ModId);
@@ -276,32 +303,32 @@ namespace ProbablyStolenMcpBridge
             string basic = JsonUtility.ToJson(reply);
             var b = new System.Text.StringBuilder(basic.Substring(0, basic.Length - 1));
             AppendRows(b, basic, "inventoryItems", reply.inventoryItems, (builder, x) => builder
-                 .Append("{\"itemId\":").Append(x.itemId).Append(",\"containerId\":").Append(x.containerId)
+                 .Append("{\"itemId\":").Append(N(x.itemId)).Append(",\"containerId\":").Append(N(x.containerId))
                  .Append(",\"name\":").Append(Quote(x.name)).Append(",\"identifier\":").Append(Quote(x.identifier))
-                 .Append(",\"quantity\":").Append(x.quantity).Append(",\"canMove\":").Append(x.canMove ? "true" : "false")
+                 .Append(",\"quantity\":").Append(N(x.quantity)).Append(",\"canMove\":").Append(x.canMove ? "true" : "false")
                  .Append(",\"canBeOutingBackpack\":").Append(x.canBeOutingBackpack ? "true" : "false")
                 .Append(",\"details\":").Append(Quote(x.details ?? ""))
                 .Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false").Append('}'));
             AppendRows(b, basic, "gunOrderRequirements", reply.gunOrderRequirements, (builder, x) => builder
                 .Append("{\"kind\":").Append(Quote(x.kind)).Append(",\"stat\":").Append(Quote(x.stat))
-                .Append(",\"comparison\":").Append(Quote(x.comparison)).Append(",\"value\":").Append(x.value)
-                .Append(",\"current\":").Append(x.current).Append(",\"reward\":").Append(x.reward)
+                .Append(",\"comparison\":").Append(Quote(x.comparison)).Append(",\"value\":").Append(N(x.value))
+                .Append(",\"current\":").Append(N(x.current)).Append(",\"reward\":").Append(N(x.reward))
                 .Append(",\"met\":").Append(x.met ? "true" : "false").Append('}'));
             AppendRows(b, basic, "inventoryContainers", reply.inventoryContainers, (builder, x) => builder
-                .Append("{\"containerId\":").Append(x.containerId).Append(",\"name\":").Append(Quote(x.name))
+                .Append("{\"containerId\":").Append(N(x.containerId)).Append(",\"name\":").Append(Quote(x.name))
                 .Append(",\"acceptsItems\":").Append(x.acceptsItems ? "true" : "false").Append('}'));
             AppendRows(b, basic, "dialogueChoices", reply.dialogueChoices, (builder, x) => builder
-                .Append("{\"choiceId\":").Append(x.choiceId).Append(",\"label\":").Append(Quote(x.label))
+                .Append("{\"choiceId\":").Append(N(x.choiceId)).Append(",\"label\":").Append(Quote(x.label))
                 .Append(",\"actionName\":").Append(Quote(x.actionName)).Append(",\"enabled\":").Append(x.enabled ? "true" : "false").Append('}'));
             AppendRows(b, basic, "customerOffers", reply.customerOffers, (builder, x) => builder
-                .Append("{\"offerId\":").Append(x.offerId).Append(",\"name\":").Append(Quote(x.name))
-                .Append(",\"quantity\":").Append(x.quantity).Append(",\"location\":").Append(Quote(x.location))
+                .Append("{\"offerId\":").Append(N(x.offerId)).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"quantity\":").Append(N(x.quantity)).Append(",\"location\":").Append(Quote(x.location))
                 .Append(",\"selected\":").Append(x.selected ? "true" : "false")
                 .Append(",\"canSelect\":").Append(x.canSelect ? "true" : "false")
-                .Append(",\"price\":").Append(x.price).Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false")
+                .Append(",\"price\":").Append(N(x.price)).Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false")
                 .Append(",\"details\":").Append(Quote(x.details ?? "")).Append('}'));
             AppendRows(b, basic, "negotiatedItemFeatures", reply.negotiatedItemFeatures, (builder, x) => builder
-                .Append("{\"featureId\":").Append(x.featureId).Append(",\"section\":").Append(Quote(x.section))
+                .Append("{\"featureId\":").Append(N(x.featureId)).Append(",\"section\":").Append(Quote(x.section))
                 .Append(",\"claim\":").Append(Quote(x.claim)).Append(",\"exposed\":").Append(x.exposed ? "true" : "false")
                 .Append(",\"discovered\":").Append(x.discovered ? "true" : "false")
                 .Append(",\"notebook\":").Append(Quote(x.notebook)).Append('}'));
@@ -309,9 +336,9 @@ namespace ProbablyStolenMcpBridge
                 .Append("{\"requestId\":").Append(Quote(x.requestId)).Append(",\"title\":").Append(Quote(x.title))
                 .Append(",\"description\":").Append(Quote(x.description)).Append(",\"requester\":").Append(Quote(x.requester))
                 .Append(",\"faction\":").Append(Quote(x.faction)).Append(",\"item\":").Append(Quote(x.item))
-                .Append(",\"itemId\":").Append(Quote(x.itemId)).Append(",\"count\":").Append(x.count).Append(",\"owned\":").Append(x.owned)
-                .Append(",\"daysLeft\":").Append(x.daysLeft).Append(",\"creditReward\":").Append(x.creditReward)
-                .Append(",\"reputationReward\":").Append(x.reputationReward)
+                .Append(",\"itemId\":").Append(Quote(x.itemId)).Append(",\"count\":").Append(N(x.count)).Append(",\"owned\":").Append(N(x.owned))
+                .Append(",\"daysLeft\":").Append(N(x.daysLeft)).Append(",\"creditReward\":").Append(N(x.creditReward))
+                .Append(",\"reputationReward\":").Append(N(x.reputationReward))
                 .Append(",\"canFill\":").Append(x.canFill ? "true" : "false").Append('}'));
             AppendRows(b, basic, "exchangeOffers", reply.exchangeOffers, (builder, x) => builder
                 .Append("{\"exchangeId\":").Append(Quote(x.exchangeId)).Append(",\"requires\":").Append(Quote(x.requires))
@@ -321,19 +348,19 @@ namespace ProbablyStolenMcpBridge
                 .Append("{\"category\":").Append(Quote(x.category)).Append(",\"name\":").Append(Quote(x.name))
                 .Append(",\"current\":").Append(Quote(x.current)).Append(",\"options\":").Append(Quote(x.options)).Append('}'));
             AppendRows(b, basic, "confrontOptions", reply.confrontOptions, (builder, x) => builder
-                .Append("{\"optionId\":").Append(x.optionId).Append(",\"label\":").Append(Quote(x.label)).Append('}'));
+                .Append("{\"optionId\":").Append(N(x.optionId)).Append(",\"label\":").Append(Quote(x.label)).Append('}'));
             AppendRows(b, basic, "phoneContacts", reply.phoneContacts, (builder, x) => builder
-                .Append("{\"number\":").Append(x.number).Append(",\"name\":").Append(Quote(x.name))
+                .Append("{\"number\":").Append(N(x.number)).Append(",\"name\":").Append(Quote(x.name))
                 .Append(",\"state\":").Append(Quote(x.state)).Append(",\"willAnswer\":").Append(x.willAnswer ? "true" : "false").Append('}'));
             AppendRows(b, basic, "wildUpgrades", reply.wildUpgrades, (builder, x) => builder
                 .Append("{\"upgradeId\":").Append(Quote(x.upgradeId)).Append(",\"name\":").Append(Quote(x.name))
-                .Append(",\"description\":").Append(Quote(x.description)).Append(",\"price\":").Append(x.price)
+                .Append(",\"description\":").Append(Quote(x.description)).Append(",\"price\":").Append(N(x.price))
                 .Append(",\"unlocked\":").Append(x.unlocked ? "true" : "false")
                 .Append(",\"canPurchase\":").Append(x.canPurchase ? "true" : "false").Append('}'));
             AppendRows(b, basic, "saveSlots", reply.saveSlots, (builder, x) => builder
-                .Append("{\"slot\":").Append(x.slot).Append(",\"name\":").Append(Quote(x.name))
-                .Append(",\"scenarioId\":").Append(Quote(x.scenarioId)).Append(",\"day\":").Append(x.day)
-                .Append(",\"credits\":").Append(x.credits).Append(",\"lastSaved\":").Append(Quote(x.lastSaved))
+                .Append("{\"slot\":").Append(N(x.slot)).Append(",\"name\":").Append(Quote(x.name))
+                .Append(",\"scenarioId\":").Append(Quote(x.scenarioId)).Append(",\"day\":").Append(N(x.day))
+                .Append(",\"credits\":").Append(N(x.credits)).Append(",\"lastSaved\":").Append(Quote(x.lastSaved))
                 .Append(",\"version\":").Append(Quote(x.version)).Append(",\"fileExists\":").Append(x.fileExists ? "true" : "false").Append('}'));
             AppendRows(b, basic, "scenarios", reply.scenarios, (builder, x) => builder
                 .Append("{\"scenarioId\":").Append(Quote(x.scenarioId)).Append(",\"name\":").Append(Quote(x.name))
@@ -345,8 +372,8 @@ namespace ProbablyStolenMcpBridge
                 .Append(",\"summary\":").Append(Quote(x.summary)).Append('}'));
             AppendRows(b, basic, "perks", reply.perks, (builder, x) => builder
                 .Append("{\"perkId\":").Append(Quote(x.perkId)).Append(",\"name\":").Append(Quote(x.name))
-                .Append(",\"description\":").Append(Quote(x.description)).Append(",\"cost\":").Append(x.cost)
-                .Append(",\"extraSlots\":").Append(x.extraSlots)
+                .Append(",\"description\":").Append(Quote(x.description)).Append(",\"cost\":").Append(N(x.cost))
+                .Append(",\"extraSlots\":").Append(N(x.extraSlots))
                 .Append(",\"incompatibleWith\":").Append(Quote(x.incompatibleWith)).Append('}'));
             AppendRows(b, basic, "bargainOptions", reply.bargainOptions, (builder, x) => builder
                 .Append("{\"type\":").Append(Quote(x.type)).Append(",\"percents\":").Append(Ints(x.percents))
@@ -355,24 +382,33 @@ namespace ProbablyStolenMcpBridge
                 .Append(",\"offered\":").Append(x.offered ? "true" : "false").Append('}'));
             AppendRows(b, basic, "commissaryItems", reply.commissaryItems, (builder, x) => builder
                 .Append("{\"itemId\":").Append(Quote(x.itemId)).Append(",\"name\":").Append(Quote(x.name))
-                .Append(",\"price\":").Append(x.price).Append(",\"stock\":").Append(x.stock)
+                .Append(",\"price\":").Append(N(x.price)).Append(",\"stock\":").Append(N(x.stock))
                 .Append(",\"canBuy\":").Append(x.canBuy ? "true" : "false").Append('}'));
             AppendRows(b, basic, "reportEvents", reply.reportEvents, (builder, x) => builder
                 .Append("{\"name\":").Append(Quote(x.name)).Append(",\"eventId\":").Append(Quote(x.eventId))
                 .Append(",\"kind\":").Append(Quote(x.kind)).Append(",\"description\":").Append(Quote(x.description))
                 .Append(",\"priceEffects\":").Append(Quote(x.priceEffects))
-                .Append(",\"firstDay\":").Append(x.firstDay).Append(",\"lastDay\":").Append(x.lastDay).Append('}'));
+                .Append(",\"firstDay\":").Append(N(x.firstDay)).Append(",\"lastDay\":").Append(N(x.lastDay)).Append('}'));
             AppendRows(b, basic, "nightlyServices", reply.nightlyServices, (builder, x) => builder
                 .Append("{\"serviceId\":").Append(Quote(x.serviceId)).Append(",\"name\":").Append(Quote(x.name))
-                .Append(",\"cost\":").Append(x.cost).Append(",\"mandatory\":").Append(x.mandatory ? "true" : "false")
+                .Append(",\"cost\":").Append(N(x.cost)).Append(",\"mandatory\":").Append(x.mandatory ? "true" : "false")
                 .Append(",\"selected\":").Append(x.selected ? "true" : "false")
-                .Append(",\"cooldownDays\":").Append(x.cooldownDays).Append('}'));
+                .Append(",\"cooldownDays\":").Append(N(x.cooldownDays)).Append('}'));
             return b.Append('}').ToString();
         }
 
         private static string Ints(int[] values)
         {
-            return values == null ? "[]" : "[" + string.Join(",", Array.ConvertAll(values, v => v.ToString())) + "]";
+            return values == null ? "[]" : "[" + string.Join(",", Array.ConvertAll(values, v => N(v))) + "]";
+        }
+
+        /// <summary>
+        /// A number as JSON. The game's culture can write a minus sign as U+2212 (Swedish, Finnish,
+        /// Norwegian and others), which is not valid JSON, so always use the invariant culture.
+        /// </summary>
+        internal static string N(long value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
         }
 
         private static void AppendRows<T>(System.Text.StringBuilder builder, string basic, string field, T[] rows,
@@ -409,6 +445,18 @@ namespace ProbablyStolenMcpBridge
                 reply.message = "Capturing the screen.";
                 return reply;
             }
+#if BRIDGE_FAULT_TEST
+            if (request.command == "debug_culture")
+            {
+                // Only in builds made with -Define BRIDGE_FAULT_TEST: sets the culture the game formats
+                // numbers with, to test replies in other locales. An empty query restores the invariant culture.
+                System.Threading.Thread.CurrentThread.CurrentCulture =
+                    string.IsNullOrEmpty(request.query) ? CultureInfo.InvariantCulture : new CultureInfo(request.query);
+                reply.ok = true;
+                reply.message = "Culture '" + System.Threading.Thread.CurrentThread.CurrentCulture.Name + "': -12 formats as " + (-12).ToString() + ".";
+                return reply;
+            }
+#endif
             if (MenuBridge.Handles(request.command))
             {
                 if (mainMenu.Act(request, reply, menu, atMainMenu)) EndShopSession();
@@ -839,6 +887,7 @@ namespace ProbablyStolenMcpBridge
         public string command;
         public string shopSession;
         public string customerToken;
+        public string barterToken;
         public string query;
         public int limit;
         public int offset;
@@ -1063,6 +1112,7 @@ namespace ProbablyStolenMcpBridge
         public int wholesaleDiscount;
         public bool canAcceptWholesale;
         public bool barterActive;
+        public string barterToken;
         public string barterText;
         public string barterWants;
         public string barterItemPlacedResponse;

@@ -11,6 +11,7 @@ export const usage = `probably-stolen-mcp ${serverVersion}
 
   probably-stolen-mcp            Start the MCP server over stdio (what an MCP client runs).
   probably-stolen-mcp install    Install the in-game bridge mod into your Probably Stolen folder.
+                                 Add --force to replace a newer installed bridge.
   probably-stolen-mcp --help     Show this help.
 
 The game folder is found through Steam. Set PROBABLY_STOLEN_GAME_DIR to use another folder.
@@ -24,7 +25,7 @@ export function claudeCodeCommand(platform: NodeJS.Platform = process.platform):
 
 export async function install(
   log: (line: string) => void = console.log,
-  options: { gameDirectory?: string | undefined; bundleDirectory?: string } = {},
+  options: { gameDirectory?: string | undefined; bundleDirectory?: string; force?: boolean } = {},
 ): Promise<void> {
   const configured = options.gameDirectory ?? process.env.PROBABLY_STOLEN_GAME_DIR;
   const gameDirectory = configured ? resolve(configured) : await findGameDirectory();
@@ -32,7 +33,7 @@ export async function install(
     throw new Error('Could not find Probably Stolen in your Steam libraries. Set PROBABLY_STOLEN_GAME_DIR to the folder containing Probably Stolen.exe and run install again.');
   }
   const { modFolder, bridgeVersion } = await installBridge({
-    gameDirectory, bundleDirectory: options.bundleDirectory ?? defaultBundleDirectory,
+    gameDirectory, bundleDirectory: options.bundleDirectory ?? defaultBundleDirectory, force: options.force ?? false,
   });
   log(`Installed the Probably Stolen MCP bridge (version ${String(bridgeVersion)}) into:\n  ${modFolder}\n`);
   log('Next:');

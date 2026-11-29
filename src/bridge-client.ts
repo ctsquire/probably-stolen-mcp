@@ -48,6 +48,11 @@ export type BridgeClientOptions = {
   directory?: string;
   timeoutMs?: number;
   pollMs?: number;
+  /**
+   * How long a reply file may stay unchanged and unparseable before it counts as malformed rather
+   * than still being written. The game writes a reply in one call, so this can be short.
+   */
+  malformedAfterMs?: number;
 };
 
 export type BridgeClient = {
@@ -61,8 +66,14 @@ export function defaultBridgeDirectory(): string {
   return join(homedir(), 'AppData', 'LocalLow', 'Questing Goose Studio', 'Probably Stolen', 'ModData', bridgeId);
 }
 
-/** Reads a reply file, returning undefined while it is missing, locked, or still being written. */
-async function readReply(path: string, id: string, version: number): Promise<BridgeReply | undefined> {
+/** A parsed reply, or the text of a reply file that does not parse yet (still being written, or malformed). */
+type ReadResult = { reply: BridgeReply } | { unreadable: string };
+
+/**
+ * Reads a reply file. Returns undefined while it is missing or locked, and the raw text while it
+ * does not parse (it may still be being written).
+ */
+async function readReply(path: string, id: string, version: number): Promise<ReadResult | undefined> {
   let raw: string;
   try {
     raw = await readFile(path, 'utf8');
@@ -75,7 +86,7 @@ async function readReply(path: string, id: string, version: number): Promise<Bri
   try {
     json = JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch {
-    return undefined;
+    return { unreadable: raw };
   }
 
   const parsed = replySchema.safeParse(json);
@@ -88,7 +99,7 @@ async function readReply(path: string, id: string, version: number): Promise<Bri
   if (parsed.data.message === 'Unknown game action.') throw new UnknownCommandError(outdatedBridge('an older bridge'));
 
   const fields = Object.entries(parsed.data).filter(([key]) => key !== 'version' && key !== 'id');
-  return { ...Object.fromEntries(fields), ok: parsed.data.ok };
+  return { reply: { ...Object.fromEntries(fields), ok: parsed.data.ok } };
 }
 
 /**
@@ -99,6 +110,7 @@ export function createBridgeClient(options: BridgeClientOptions = {}): BridgeCli
   const directory = options.directory ?? defaultBridgeDirectory();
   const timeoutMs = Math.min(options.timeoutMs ?? 6_000, maxTimeoutMs);
   const pollMs = options.pollMs ?? 10;
+  const malformedAfterMs = options.malformedAfterMs ?? 500;
   let queue: Promise<unknown> = Promise.resolve();
   let needsStatus = false;
 
@@ -130,10 +142,20 @@ export function createBridgeClient(options: BridgeClientOptions = {}): BridgeCli
         throw error;
       }
 
+      let unreadable: { text: string; since: number } | undefined;
       while (Date.now() < expiresAtMs) {
         signal?.throwIfAborted();
-        const reply = await readReply(responsePath, id, version);
-        if (reply) return reply;
+        const result = await readReply(responsePath, id, version);
+        if (result && 'reply' in result) return result.reply;
+        if (result) {
+          // A reply that stays the same and still does not parse is finished but malformed.
+          if (unreadable?.text !== result.unreadable) {
+            unreadable = { text: result.unreadable, since: Date.now() };
+          } else if (Date.now() - unreadable.since >= malformedAfterMs) {
+            const start = result.unreadable.slice(0, 80).replace(/\s+/g, ' ');
+            throw new Error(`The game wrote a reply that is not valid JSON (it starts "${start}"). Report this with the game's language and region settings.`);
+          }
+        }
         await delay(pollMs, undefined, { signal });
       }
       throw new Error('The in-game bridge did not respond. Check that the game is running, the bridge mod is enabled, and PROBABLY_STOLEN_BRIDGE_DIR points to its ModData folder if set.');

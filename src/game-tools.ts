@@ -346,12 +346,15 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'barter_action',
     title: 'Show another barter offer or accept a barter',
-    description: 'For a bartering customer (barterActive in get_live_shop): barterText and barterItems describe what they offer, barterWants lists explicit conditions, barterItemPlacedResponse gives the customer\'s assessment of the items on the Back counter even when barterWants is empty, and barterSet / barterSetCount show which of their offers is on the counter. Use next or previous when canCycleBarter is true to show another offer. To accept, move the wanted items from your inventory to the Back counter with move_item until barterAcceptable is true, then use accept when canAcceptBarter is true. Refresh afterwards. Only call this tool when the user requests gameplay.',
-    inputSchema: { shopSession: token, customerToken: token, action: z.enum(['next', 'previous', 'accept']) },
+    description: 'For a bartering customer (barterActive in get_live_shop): barterText and barterItems describe what they offer, barterWants lists explicit conditions, barterItemPlacedResponse gives the customer\'s assessment of the items on the Back counter even when barterWants is empty, and barterSet / barterSetCount show which of their offers is on the counter. Use next or previous when canCycleBarter is true to show another offer. To accept, move the wanted items from your inventory to the Back counter with move_item until barterAcceptable is true, then use accept when canAcceptBarter is true, passing the current barterToken (it changes whenever the offer or the items on either counter change). Refresh afterwards. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, customerToken: token, action: z.enum(['next', 'previous', 'accept']), barterToken: token.optional() },
     annotations: action,
-    plan: ({ action: step, ...args }) => {
+    plan: ({ action: step, barterToken, ...args }) => {
+      if ((step === 'accept') !== (barterToken !== undefined)) {
+        return { error: 'Pass the current barterToken from get_live_shop when accepting, and only then.' };
+      }
       const commands = { next: 'next_barter_set', previous: 'previous_barter_set', accept: 'accept_barter' } as const;
-      return send(commands[step], args);
+      return send(commands[step], { ...args, barterToken });
     },
   }),
 
@@ -422,8 +425,8 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'fill_request',
     title: 'Deliver a faction request from the shop PC',
-    description: 'Fill a request listed in get_shop_report (requests with canFill true) by its requestId. The game takes the owned items and pays the credit and reputation reward. Only call this tool when the user requests gameplay.',
-    inputSchema: { shopSession: token, requestId: z.string().trim().min(1).max(160) },
+    description: 'Fill a request listed in get_shop_report (requests with canFill true) by its requestId, passing its creditReward as expectedPrice. The game takes the owned items and pays the credit and reputation reward. Refused while a customer is at the counter, so items under negotiation are not handed over. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, requestId: z.string().trim().min(1).max(160), expectedPrice: price },
     annotations: destructive,
     plan: args => send('fill_request', args),
   }),

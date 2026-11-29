@@ -7,6 +7,17 @@ import { createBridgeClient, maxTimeoutMs } from '../src/bridge-client.ts';
 import { actionProtocolVersion, minimumBridgeVersion, readProtocolVersion } from '../src/version.ts';
 import { fakeBridgeInstance, makeBridgeDirectory, startFakeGame } from './helpers/fake-game.ts';
 
+/** Waits for the client to publish a request (other than `skip`) and returns its ID. */
+async function waitForRequestId(directory: string, skip?: string): Promise<string> {
+  for (;;) {
+    const id = (await readdir(directory))
+      .map(file => /^request-([a-f0-9]{32})\.json$/.exec(file)?.[1])
+      .find(found => found !== undefined && found !== skip);
+    if (id !== undefined) return id;
+    await delay(5);
+  }
+}
+
 describe('bridge client', () => {
   it('writes a versioned request and returns the reply without protocol fields', async () => {
     const game = await startFakeGame(request => ({ ok: true, message: `ran ${String(request.command)}`, day: 3 }));
@@ -162,6 +173,42 @@ describe('bridge client', () => {
       await writeFile(responsePath, JSON.stringify({ version: 1, id, bridgeVersion: minimumBridgeVersion, ok: true }));
 
       assert.deepEqual(await pending, { ok: true, bridgeVersion: minimumBridgeVersion });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('reports a reply that stays unparseable instead of waiting out the timeout', async () => {
+    const directory = await makeBridgeDirectory();
+    try {
+      const client = createBridgeClient({ directory, pollMs: 5, timeoutMs: 10_000, malformedAfterMs: 100 });
+      const started = Date.now();
+      const pending = client.send('new_game_options', {});
+      const id = await waitForRequestId(directory);
+      // What a culture-formatted negative number looked like: U+2212 is not a JSON minus sign.
+      await writeFile(join(directory, `response-${id}.json`), `{"version":1,"id":"${id}","ok":true,"perks":[{"cost":−1}]}`);
+
+      await assert.rejects(pending, /not valid JSON \(it starts "\{"version":1/);
+      assert.ok(Date.now() - started < 5_000, 'gave up long before the timeout');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('treats an unparseable action reply as unconfirmed and locks until a refresh', async () => {
+    const directory = await makeBridgeDirectory();
+    try {
+      const client = createBridgeClient({ directory, pollMs: 5, timeoutMs: 10_000, malformedAfterMs: 50 });
+      const pending = client.send('sleep', {});
+      const preflight = await waitForRequestId(directory);
+      await writeFile(join(directory, `response-${preflight}.json`), JSON.stringify({
+        version: 1, id: preflight, ok: true, bridgeVersion: minimumBridgeVersion, bridgeInstance: fakeBridgeInstance,
+      }));
+      const action = await waitForRequestId(directory, preflight);
+      await writeFile(join(directory, `response-${action}.json`), '{"version":2,"id":');
+
+      await assert.rejects(pending, /did not confirm the action.*not valid JSON/);
+      await assert.rejects(client.send('call_next', {}), /get_live_shop/);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

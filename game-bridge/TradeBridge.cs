@@ -12,6 +12,8 @@ namespace ProbablyStolenMcpBridge
         {
             reply.customerBudget = -1;
             reply.notBuyingReason = "";
+            reply.sellAllValue = 0;
+            reply.canSellAll = false;
             reply.buyAllValue = 0;
             reply.canBuyAll = false;
             reply.buyAllBlockReason = "";

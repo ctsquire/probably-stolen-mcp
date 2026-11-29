@@ -31,7 +31,7 @@ Every tool the server offers, and how the live game controls behave. MCP clients
 | `use_item` | Uses an owned item on its own, such as checking a water test strip. |
 | `tester_action` | Confronts a customer with, or relabels your item to match, the result in an open testing panel, or closes it. |
 | `label_item` | Lists or changes an owned item's labels with the Labeler, or renames it with the Blue Labeler. |
-| `fill_request` | Delivers a faction request from the shop PC. |
+| `fill_request` | Delivers a faction request from the shop PC at its listed credit reward, between customers. |
 | `set_nightly_service` | Switches an optional nightly service on or off before sleeping. |
 | `claim_action` | Weighs the single item on the scale (writing its real weight to the notebook), or uses a notebook discovery, the newspaper, or the scale on a claim shown for the item being negotiated. |
 | `inspection_action` | Opens the close-up of a cigarette pack, food stamp, injector or other inspectable item, confronts the customer about an issue, or closes it. |
@@ -62,7 +62,7 @@ Achievements come from the schema Steam caches at `<Steam>\appcache\stats\UserGa
 
 ## Use live controls
 
-The server requires bridge version 22 or newer. It checks the running bridge before each gameplay command and binds the command to that instance to cover restarts between the check and execution. To try an action, load a shop and ask the MCP to call the next customer when the counter is ready.
+The server requires bridge version 24 or newer. It checks the running bridge before each gameplay command and binds the command to that instance to cover restarts between the check and execution. To try an action, load a shop and ask the MCP to call the next customer when the counter is ready.
 
 You can turn off live controls from the game's **Mods** menu. The bridge operates inside the game and uses its own mod data folder for short-lived requests and replies: `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData\probably_stolen_mcp_bridge`. Set `PROBABLY_STOLEN_BRIDGE_DIR` to use a different folder, for example when the game runs under Proton.
 

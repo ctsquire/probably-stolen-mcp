@@ -105,7 +105,7 @@ export function createServer({ install, wiki, bridge, readOnly = false, guide = 
       if (plan.command === 'inventory') lastInventoryArgs = plan.payload;
       const reply = await bridge.send(plan.command, plan.payload, signal);
       if (tool.returnsImage && reply.ok && typeof reply.screenshotFile === 'string') {
-        const image = await readScreenshot(bridge.directory, reply.screenshotFile, signal);
+        const image = await readScreenshot(bridge.directory, reply.screenshotFile, { signal });
         return { content: [{ type: 'image', data: image.toString('base64'), mimeType: 'image/jpeg' }] };
       }
       const hints = actionHints(tool.name, reply);
