@@ -38,7 +38,7 @@ Every tool the server offers, and how the live game controls behave. MCP clients
 | `appraise_item` | Quotes a value for an appraisal customer's item; the fee grows with accuracy. |
 | `bargain` | Offers a discount or markup, demands a discount, blackmails, or threatens an Aug through the Bargain window, reporting the game’s success and walk-out chances. |
 | `barter_action` | Shows a bartering customer’s other offers, or accepts the barter once the items they want are on the scale. |
-| `dialogue_action` | Advances the current line or selects a displayed response. |
+| `dialogue_action` | Advances the current line or selects a displayed response. A response that moves credits must be confirmed with its `price`. |
 | `pay_rent` | Selects the Landlord’s pay-rent response at the quoted amount. |
 | `buy_property` | Selects the Landlord’s buyout response at the quoted price. |
 | `phone_action` | Lists in-game contacts, dials a contact, or hangs up. |
@@ -62,7 +62,7 @@ Achievements come from the schema Steam caches at `<Steam>\appcache\stats\UserGa
 
 ## Use live controls
 
-The server requires bridge version 24 or newer. It checks the running bridge before each gameplay command and binds the command to that instance to cover restarts between the check and execution. To try an action, load a shop and ask the MCP to call the next customer when the counter is ready.
+The server requires bridge version 25 or newer. It checks the running bridge before each gameplay command and binds the command to that instance to cover restarts between the check and execution. To try an action, load a shop and ask the MCP to call the next customer when the counter is ready.
 
 You can turn off live controls from the game's **Mods** menu. The bridge operates inside the game and uses its own mod data folder for short-lived requests and replies: `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData\probably_stolen_mcp_bridge`. Set `PROBABLY_STOLEN_BRIDGE_DIR` to use a different folder, for example when the game runs under Proton.
 

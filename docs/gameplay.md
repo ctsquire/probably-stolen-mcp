@@ -69,7 +69,7 @@ For a suspected Aug, equip the unlocked shotgun with `shotgun_action` and the cu
 
 ## Handle visitors and rent day
 
-Read `dialogueChannel`, `dialogueLine`, and `dialogueChoices` in `get_live_shop`. Use `dialogue_action` with the current `dialogueToken` to advance a counter or phone line or choose a displayed response. If a seller has several items, use the current offer token and item ID to select one on the scale, then read its negotiated price before buying.
+Read `dialogueChannel`, `dialogueLine`, and `dialogueChoices` in `get_live_shop`. Use `dialogue_action` with the current `dialogueToken` to advance a counter or phone line or choose a displayed response. A choice that moves credits has `price` and `priceEffect` (`pay` or `receive`); pass that `price` as `expectedPrice`. If a seller has several items, use the current offer token and item ID to select one on the scale, then read its negotiated price before buying.
 
 `rentAmount`, `daysUntilRent`, and mortgage status come from the loaded save. On a rent visit, advance the Landlord’s dialogue until `canPayRentNow` or `canBuyProperty` is true. Send the exact amount shown in `get_live_shop`. For a Loan Shark visit, use the responses the game displays. A buyout is complete when the game sets `propertyPaid`.
 
