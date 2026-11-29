@@ -9,6 +9,7 @@ const customerToken = 'b'.repeat(32);
 const inventorySnapshot = 'c'.repeat(32);
 const dialogueToken = 'd'.repeat(32);
 const offerToken = 'e'.repeat(32);
+const barterToken = 'f'.repeat(32);
 const customer = { shopSession, customerToken };
 
 function tool(name: string): GameTool {
@@ -51,7 +52,7 @@ const cases: Case[] = [
   ['complete_trade', { ...customer, action: 'wholesale', expectedPrice: 340 }, 'accept_wholesale', { ...customer, expectedPrice: 340 }],
   ['barter_action', { ...customer, action: 'next' }, 'next_barter_set', customer],
   ['barter_action', { ...customer, action: 'previous' }, 'previous_barter_set', customer],
-  ['barter_action', { ...customer, action: 'accept' }, 'accept_barter', customer],
+  ['barter_action', { ...customer, action: 'accept', barterToken }, 'accept_barter', { ...customer, barterToken }],
   ['complete_trade', { ...customer, action: 'information', expectedPrice: 60 }, 'buy_information', { ...customer, expectedPrice: 60 }],
   ['commissary_action', { shopSession, action: 'list' }, 'list_commissary', { shopSession }],
   ['commissary_action', { shopSession, action: 'buy', itemId: 'nutrifruit', expectedPrice: 12 }, 'buy_commissary', { shopSession, commissaryItemId: 'nutrifruit', expectedPrice: 12 }],
@@ -71,7 +72,7 @@ const cases: Case[] = [
   ['label_item', { shopSession, inventorySnapshot, itemId: 3, action: 'list' }, 'label_item', { shopSession, inventorySnapshot, itemId: 3 }],
   ['label_item', { shopSession, inventorySnapshot, itemId: 3, action: 'set', category: 'CATEGORY_WATER_PURITY', condition: 'pureWater' }, 'label_item', { shopSession, inventorySnapshot, itemId: 3, labelCategory: 'CATEGORY_WATER_PURITY', labelCondition: 'pureWater' }],
   ['label_item', { shopSession, inventorySnapshot, itemId: 3, action: 'rename', name: ' Spare tank ' }, 'rename_item', { shopSession, inventorySnapshot, itemId: 3, newName: 'Spare tank' }],
-  ['fill_request', { shopSession, requestId: 'mother_galaxy_blend' }, 'fill_request'],
+  ['fill_request', { shopSession, requestId: 'mother_galaxy_blend', expectedPrice: 450 }, 'fill_request'],
   ['set_nightly_service', { shopSession, serviceId: 'INSURANCE_SERVICE', enabled: false }, 'set_service'],
   ['claim_action', { shopSession, action: 'expose', itemId: 812, featureId: 2, tool: 'notebook' }, 'expose_feature', { shopSession, featureItemId: 812, featureId: 2, exposeTool: 'notebook' }],
   ['inspection_action', { ...customer, offerToken, offerId: 1, action: 'inspect' }, 'inspect_item', { ...customer, offerToken, offerId: 1 }],
@@ -129,6 +130,8 @@ describe('game tools', () => {
   it('refuses inconsistent arguments before reaching the game', () => {
     const refusals: [string, Record<string, unknown>][] = [
       ['shotgun_action', { shopSession, action: 'fire' }],
+      ['barter_action', { ...customer, action: 'accept' }],
+      ['barter_action', { ...customer, action: 'next', barterToken }],
       ['afterhours_action', { shopSession, action: 'search_dumping_ground', leaveGroundCount: 2 }],
       ['dialogue_action', { shopSession, dialogueToken, action: 'choose' }],
       ['dialogue_action', { shopSession, dialogueToken, action: 'advance', choiceId: 1 }],
@@ -167,6 +170,7 @@ describe('game tools', () => {
     assert.throws(() => tool('call_next_customer').plan({ shopSession: 'not-a-token' }));
     assert.throws(() => tool('move_item').plan({ shopSession, inventorySnapshot, itemId: 0, destinationId: 1 }));
     assert.throws(() => tool('pay_rent').plan({ shopSession, dialogueToken, expectedPrice: -1 }));
+    assert.throws(() => tool('fill_request').plan({ shopSession, requestId: 'mother_galaxy_blend' }));
     assert.throws(() => tool('load_save_slot').plan({ slot: 1.5 }));
     assert.throws(() => tool('load_save_slot').plan({ slot: -1 }));
     assert.throws(() => tool('start_new_game').plan({ scenarioId: '' }));

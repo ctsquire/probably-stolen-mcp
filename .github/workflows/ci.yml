@@ -18,8 +18,10 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci --no-audit --no-fund
@@ -27,3 +29,15 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  bundle-change:
+    # The DLL in bridge/ ships to players and is not built in CI, so a pull request may only change
+    # it together with the bridge source it is built from.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash .github/scripts/check-bundle-change.sh "origin/$GITHUB_BASE_REF"

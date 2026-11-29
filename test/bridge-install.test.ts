@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { bundledBridgeVersion, installBridge } from '../src/bridge-install.ts';
+import { bundledBridgeVersion, installBridge, installedBridgeVersion } from '../src/bridge-install.ts';
 import { claudeCodeCommand, install, usage } from '../src/cli.ts';
 import { minimumBridgeVersion } from '../src/version.ts';
 
@@ -51,6 +51,45 @@ describe('bridge install', () => {
     await writeFile(join(old, 'bridge-version.txt'), String(minimumBridgeVersion - 1));
     assert.equal(await bundledBridgeVersion(old), minimumBridgeVersion - 1);
     await assert.rejects(installBridge({ gameDirectory: game, bundleDirectory: old, isGameRunning: notRunning }), /needs/);
+  });
+
+  it('reads the installed bridge version from its manifest', async () => {
+    const folder = join(root, 'manifest-only');
+    await mkdir(folder);
+    assert.equal(await installedBridgeVersion(folder), undefined);
+    await writeFile(join(folder, 'manifest.xml'), '<Manifest><ModVersion>0.31.0</ModVersion></Manifest>');
+    assert.equal(await installedBridgeVersion(folder), 31);
+    await writeFile(join(folder, 'manifest.xml'), '<Manifest />');
+    assert.equal(await installedBridgeVersion(folder), undefined);
+  });
+
+  it('refuses to replace a newer installed bridge unless forced', async () => {
+    const newerGame = join(root, 'newer-game');
+    const modFolder = join(newerGame, 'Mods', 'ProbablyStolenMcpBridge');
+    await mkdir(modFolder, { recursive: true });
+    await writeFile(join(newerGame, 'Probably Stolen.exe'), '');
+    const newer = `<Manifest><ModVersion>0.${String(minimumBridgeVersion + 1)}.0</ModVersion></Manifest>`;
+    await writeFile(join(modFolder, 'manifest.xml'), newer);
+    await writeFile(join(modFolder, 'ProbablyStolenMcpBridge.dll'), 'newer dll');
+
+    await assert.rejects(installBridge({ gameDirectory: newerGame, bundleDirectory: bundle, isGameRunning: notRunning }),
+      /already has bridge version .* newer .*--force/);
+    assert.equal(await readFile(join(modFolder, 'ProbablyStolenMcpBridge.dll'), 'utf8'), 'newer dll');
+
+    await installBridge({ gameDirectory: newerGame, bundleDirectory: bundle, isGameRunning: notRunning, force: true });
+    assert.equal(await readFile(join(modFolder, 'manifest.xml'), 'utf8'), '<Manifest />');
+  });
+
+  it('leaves no temporary files behind when a file cannot be replaced', async () => {
+    const stuckGame = join(root, 'stuck-game');
+    const modFolder = join(stuckGame, 'Mods', 'ProbablyStolenMcpBridge');
+    // A non-empty folder where the manifest should go makes its rename fail on every platform.
+    await mkdir(join(modFolder, 'manifest.xml'), { recursive: true });
+    await writeFile(join(modFolder, 'manifest.xml', 'blocker'), '');
+    await writeFile(join(stuckGame, 'Probably Stolen.exe'), '');
+
+    await assert.rejects(installBridge({ gameDirectory: stuckGame, bundleDirectory: bundle, isGameRunning: notRunning }));
+    assert.deepEqual((await readdir(modFolder)).filter(file => file.endsWith('.tmp')), []);
   });
 
   it('prints the next steps, including the client command for the platform', async () => {

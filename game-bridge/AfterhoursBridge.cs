@@ -43,6 +43,12 @@ namespace ProbablyStolenMcpBridge
             reply.canVisitDumpingGround = reply.outingBlockReason.Length == 0;
             reply.canVisitCommissary = reply.commissaryBlockReason.Length == 0;
             reply.canVisitDoctor = reply.doctorBlockReason.Length == 0;
+            reply.groundStacks = 0;
+            reply.canReturnToShop = false;
+            reply.searchesLeft = 0;
+            reply.canSearchDumpingGround = false;
+            reply.minorWoundChancePercent = 0;
+            reply.majorWoundChancePercent = 0;
 
             if (map == null || entry == null || entry.afterhourInventory == null || reply.outingLocation.Length == 0) return;
             reply.groundStacks = entry.afterhourInventory.childItems.Count;

@@ -19,6 +19,7 @@ namespace ProbablyStolenMcpBridge
             reply.endingId = "";
             reply.endingReason = "";
             reply.endingDescription = "";
+            reply.canContinuePlaying = false;
             if (!reply.runEnded) return;
             reply.endingId = PrivateField<string>(ending, "endingId") ?? "";
             reply.endingReason = ending.reason == null ? "" : ending.reason.text.Trim();

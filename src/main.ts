@@ -6,7 +6,7 @@ import { openInstall } from './install.ts';
 import { createServer, readOnlyFromEnvironment } from './server.ts';
 import { createWiki } from './wiki.ts';
 
-const [command] = process.argv.slice(2);
+const [command, ...flags] = process.argv.slice(2);
 
 if (command === undefined) {
   const server = createServer({
@@ -18,7 +18,7 @@ if (command === undefined) {
   await server.connect(new StdioServerTransport());
 } else if (command === 'install' || command === 'verify-bundle') {
   try {
-    await (command === 'install' ? install() : verifyBundle());
+    await (command === 'install' ? install(console.log, { force: flags.includes('--force') }) : verifyBundle());
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

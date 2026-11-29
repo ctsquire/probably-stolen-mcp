@@ -92,6 +92,12 @@ namespace ProbablyStolenMcpBridge
             reply.gunOrderAccepted = false;
             reply.canDeliverGunOrder = false;
             reply.gunOrderReward = 0;
+            reply.gunOrderTier = 0;
+            reply.gunOrderKind = "";
+            reply.gunOrderRequest = "";
+            reply.gunOrderBaseReward = 0;
+            reply.gunOrderGun = "";
+            reply.gunOrderGunStats = "";
             var order = customer == null ? null : customer.gunOrderData;
             if (order == null || customer.clientIntent != StoreClient.ClientIntent.GUNSMITH) return;
 

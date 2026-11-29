@@ -100,7 +100,7 @@ function barterHints(shop: BridgeReply): ActionHint[] {
     );
   }
   if (shop.canAcceptBarter === true) {
-    hints.push({ tool: 'barter_action', action: 'accept', reason: 'Accept the displayed exchange with the current customerToken.' });
+    hints.push({ tool: 'barter_action', action: 'accept', reason: 'Accept the displayed exchange with the current customerToken and barterToken.' });
   } else if (shop.barterAcceptable !== true && (shop.canCycleBarter === true || shop.barterItems)) {
     hints.push({
       tool: 'list_live_inventory',

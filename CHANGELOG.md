@@ -2,6 +2,17 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## Unreleased
+
+Bridge: version 24 or newer (was 22). Run `npx -y probably-stolen-mcp@latest install` with the game closed.
+
+- **Malformed replies are reported, not timed out.** If the game ever writes a reply that is not valid JSON, the server says so within half a second instead of waiting out the timeout and reporting that the game is not running. The bridge also writes the numbers in its lists with the invariant culture; in game testing the game's runtime already wrote plain ASCII minus signs in every culture tried, so this is a safeguard rather than a fix for a seen failure (#55).
+- **Safer deals.** `fill_request` takes the request's `creditReward` as `expectedPrice` and is refused while a customer is at the counter. Accepting a barter takes the current `barterToken`, which changes whenever the offer or the items on either counter change (#57).
+- **No stale fields after an action.** Replies after an action no longer repeat sell-all, gun-order, outing, Commissary or ending fields from before it (#58).
+- **Sturdier file exchange.** A request file that cannot be read yet no longer holds up the requests behind it, a request in a protocol the bridge does not know gets a reply instead of a timeout, and `capture_screen` waits out a briefly locked screenshot and cleans up after a timeout (#59).
+- **Safer install.** `install` stages both files before replacing either, removes its temporary files when the game holds the bridge open, and refuses to replace a newer installed bridge unless you pass `--force` (#60).
+- **Release and CI hardening.** The release workflow runs dependency code only in a read-only job, publishes the packed tarball from a job that can only publish, requires the tag to be on `main`, and pins actions to commit SHAs. The bundle test checks the committed DLL against its recorded hash, and pull requests may only change the DLL together with the bridge source (#54, #56).
+
 ## 0.12.1
 
 Bridge: version 22 or newer (unchanged). The package contents are the same as 0.12.0.

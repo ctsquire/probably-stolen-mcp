@@ -45,7 +45,7 @@ Use a water scanner, chemical scanner, or plant analyser on an item with `use_it
 
 ## Run the shop between customers
 
-`get_shop_report` lists faction requests from the shop PC (`requests`); deliver one with `fill_request`. It also shows the wanted posters, the clientele board, the Exchange trades (leave the required items in the trash can overnight), and the nightly services with their cost. Choose services with `set_nightly_service`; sleeping is refused when they cost more than your cash. Stock the vending machine and water fountain with `move_item`: they sell overnight. At Dr. Jackson's, trade over the counters with the usual customer tools.
+`get_shop_report` lists faction requests from the shop PC (`requests`); deliver one with `fill_request`, passing its `creditReward` as `expectedPrice` (not while a customer is at the counter). It also shows the wanted posters, the clientele board, the Exchange trades (leave the required items in the trash can overnight), and the nightly services with their cost. Choose services with `set_nightly_service`; sleeping is refused when they cost more than your cash. Stock the vending machine and water fountain with `move_item`: they sell overnight. At Dr. Jackson's, trade over the counters with the usual customer tools.
 
 `capture_screen` returns what the game shows as an image, for example the customer through the magnifying glass after `magnifier_action` `enter`.
 
@@ -55,7 +55,7 @@ When `bargainAvailable` is true, `bargainOptions` lists the bargains the game of
 
 ## Wholesale, barter, and information dealers
 
-A seller offering a wholesale deal sets `wholesaleAvailable`, `wholesalePrice`, and `wholesaleDiscount`; accept it with `complete_trade` `wholesale`. A bartering customer sets `barterActive`: `barterText` and `barterItems` describe the offer and `barterWants` lists explicit requirements when available. `barterItemPlacedResponse` gives the customer's assessment of what is on the Back counter. Use `barter_action` with `next` or `previous` to see their other offers, move the wanted items to the **Back counter**, and `accept` once `canAcceptBarter` is true. An information dealer sets `infoDealerActive` and `infoPrice`; pay with `complete_trade` `information` and advance the dialogue to hear it.
+A seller offering a wholesale deal sets `wholesaleAvailable`, `wholesalePrice`, and `wholesaleDiscount`; accept it with `complete_trade` `wholesale`. A bartering customer sets `barterActive`: `barterText` and `barterItems` describe the offer and `barterWants` lists explicit requirements when available. `barterItemPlacedResponse` gives the customer's assessment of what is on the Back counter. Use `barter_action` with `next` or `previous` to see their other offers, move the wanted items to the **Back counter**, and `accept` once `canAcceptBarter` is true, passing the current `barterToken`. An information dealer sets `infoDealerActive` and `infoPrice`; pay with `complete_trade` `information` and advance the dialogue to hear it.
 
 ## Shop at the Commissary
 

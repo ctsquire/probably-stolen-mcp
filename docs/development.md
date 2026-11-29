@@ -2,7 +2,7 @@
 
 The server is written in TypeScript (`src/`) with strict compiler settings, linted with ESLint and typescript-eslint, and tested with the Node.js test runner. GitHub Actions runs every check on each push.
 
-CI does not compile the C# bridge (`game-bridge/`): it builds against the game's own assemblies, which cannot be redistributed. Build it locally with `build.ps1` and test bridge changes in the running game, for example with the live trade smoke test below. The prebuilt bridge is committed in `bridge/`, and the npm package ships it from there. The unit tests check that every command the server sends appears in the bridge source. They also check that `bridge/` was built from the current source (via the fingerprint in `bridge/bridge-source.sha256`), so a bridge change without a rebuilt bundle fails CI.
+CI does not compile the C# bridge (`game-bridge/`): it builds against the game's own assemblies, which cannot be redistributed. Build it locally with `build.ps1` and test bridge changes in the running game, for example with the live trade smoke test below. The prebuilt bridge is committed in `bridge/`, and the npm package ships it from there. The unit tests check that every command the server sends appears in the bridge source. They also check that `bridge/` was built from the current source (via the fingerprint in `bridge/bridge-source.sha256`), so a bridge change without a rebuilt bundle fails CI. The DLL itself is checked against `bridge/bridge-dll.sha256`, and on pull requests CI refuses a DLL change that comes without a bridge source change.
 
 | Command | What it does |
 | --- | --- |

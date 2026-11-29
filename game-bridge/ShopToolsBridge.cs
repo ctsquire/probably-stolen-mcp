@@ -51,6 +51,10 @@ namespace ProbablyStolenMcpBridge
             if (ModHelper.IsOutsideStore() || store.lockAllFlag > 0) { reply.message = "Use the shop PC from inside the shop."; return false; }
             var target = store.storeRequests == null ? null : store.storeRequests.Find(r => r != null && r.id == request.requestId);
             if (target == null) { reply.message = "That request is not on the PC. Read get_shop_report for request IDs."; return false; }
+            if (store.IsClientPresent())
+            { reply.message = "Serve or dismiss the customer first: filling a request could hand over items on the counter."; return false; }
+            if (request.expectedPrice != target.creditReward)
+            { reply.message = "That request pays " + target.creditReward + " credits, not " + request.expectedPrice + ". Read get_shop_report again."; return false; }
             if (!target.CanFillRequest())
             { reply.message = "You do not own " + target.requiredItemCount + " of the requested item (locked containers do not count)."; return false; }
             int cash = store.playerCash;

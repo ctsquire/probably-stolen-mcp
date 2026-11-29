@@ -16,6 +16,16 @@ namespace ProbablyStolenMcpBridge
 
         private static readonly BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
+        /// <summary>What the current barterToken was issued for: the customer, the offer set, and both counters.</summary>
+        private static readonly List<object> barterSignature = new List<object>();
+        private static string barterToken = "";
+
+        internal static void Reset()
+        {
+            barterSignature.Clear();
+            barterToken = "";
+        }
+
         internal static void FillStatus(BridgeReply reply, PlayerStore store, StoreClient customer, bool counterReady)
         {
             // The reply is refilled after an action, so clear everything first.
@@ -27,6 +37,7 @@ namespace ProbablyStolenMcpBridge
             reply.wholesaleDiscount = 0;
             reply.canAcceptWholesale = false;
             reply.barterActive = false;
+            reply.barterToken = "";
             reply.barterText = "";
             reply.barterWants = "";
             reply.barterItemPlacedResponse = "";
@@ -327,6 +338,7 @@ namespace ProbablyStolenMcpBridge
             bool ready = counterReady && customer.isIntroduced && !MainDialogPlaying() && !NegociationUIManager.IsTradeLocked() &&
                 NegociationUIManager.Instance != null;
             reply.barterActive = true;
+            reply.barterToken = BarterToken(reply.customerToken, offer);
             reply.barterText = offer.barterTextBody ?? "";
             reply.barterSet = offer.UseOfferSets() ? offer.currentSetIndex + 1 : 0;
             reply.barterSetCount = offer.OfferSetCount();
@@ -348,6 +360,33 @@ namespace ProbablyStolenMcpBridge
             reply.barterItems = string.Join("; ", items.ToArray());
         }
 
+        /// <summary>
+        /// A token for exactly what accepting would trade: this customer, the offer set on show, the
+        /// customer's items, and every item on the Back counter. It changes when any of them does.
+        /// </summary>
+        private static string BarterToken(string customerToken, BarterOffer offer)
+        {
+            var parts = new List<object> { customerToken, offer, offer.UseOfferSets() ? offer.currentSetIndex : -1 };
+            var entry = EmporiumEntry.Instance;
+            if (entry != null)
+            {
+                foreach (var item in entry.GetAllNonOwnedItem())
+                    if (item != null) { parts.Add(item); parts.Add(item.unitCount); }
+                parts.Add("back counter");
+                foreach (var item in entry.GetBackInvItems())
+                    if (item != null) { parts.Add(item); parts.Add(item.unitCount); }
+            }
+            bool same = barterToken.Length > 0 && parts.Count == barterSignature.Count;
+            for (int i = 0; same && i < parts.Count; i++) same = Equals(parts[i], barterSignature[i]);
+            if (!same)
+            {
+                barterSignature.Clear();
+                barterSignature.AddRange(parts);
+                barterToken = Guid.NewGuid().ToString("N");
+            }
+            return barterToken;
+        }
+
         internal static bool BarterAction(BridgeRequest request, BridgeReply reply, string customerToken)
         {
             if (!reply.hasCustomer || request.customerToken != customerToken)
@@ -363,6 +402,8 @@ namespace ProbablyStolenMcpBridge
                     reply.message = "Showing the customer's other offer. Read the live shop for its items.";
                     return true;
                 default:
+                    if (request.barterToken != reply.barterToken)
+                    { reply.message = "The barter offer or the items on the counters changed. Read the live shop again."; return false; }
                     if (!reply.canAcceptBarter)
                     {
                         reply.message = reply.barterAcceptable

@@ -42,4 +42,11 @@ describe('committed bridge bundle', () => {
     assert.ok(dll.length > 10_000);
     assert.equal(dll.subarray(0, 2).toString('latin1'), 'MZ');
   });
+
+  it('holds the DLL that build.ps1 -Bundle recorded', async () => {
+    const dll = await readFile(new URL('ProbablyStolenMcpBridge.dll', bundle));
+    const recorded = (await readFile(new URL('bridge-dll.sha256', bundle), 'utf8')).trim();
+    assert.equal(createHash('sha256').update(dll).digest('hex'), recorded,
+      'bridge/ProbablyStolenMcpBridge.dll is not the DLL build.ps1 -Bundle produced. Rebuild it with npm run bundle-bridge.');
+  });
 });
