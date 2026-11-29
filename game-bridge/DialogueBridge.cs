@@ -108,7 +108,12 @@ namespace ProbablyStolenMcpBridge
         {
             if (choice.priceEffect == "unknown")
             { reply.message = "That response moves credits, but the amount could not be read. Read the dialogue again."; return false; }
-            if (choice.priceEffect != "pay" && choice.priceEffect != "receive") return true;
+            if (choice.priceEffect != "pay" && choice.priceEffect != "receive")
+            {
+                if (request.expectedPrice > 0)
+                { reply.message = "That response moves no credits, not " + request.expectedPrice + ". Read the dialogue again."; return false; }
+                return true;
+            }
             if (request.expectedPrice == choice.price) return true;
             string verb = choice.priceEffect == "pay" ? "costs" : "pays";
             reply.message = "That response " + verb + " " + choice.price + " credits, not " + request.expectedPrice + ". Read the dialogue again.";
@@ -227,6 +232,7 @@ namespace ProbablyStolenMcpBridge
                 case "<CreateLandlordClient>b__3": return Pay(store.GetStoreBuyPrice(false));
                 case "<CreateLoanShark2>b__2":
                 case "<CreateLoanShark2>b__70_6": return Pay(store.GetMortgageDownPayment());
+                case "<CreateLoanSharkCollect>b__1":
                 case "<CreateLoanSharkCollect>b__71_5":
                 case "<CreateLoanSharkCollect>b__71_8": return Pay(store.mortgageWeeklyPayment);
                 case "<CreateBusinessPermit>b__8": return Pay(PlayerStore.GetBusinessPermitPrice());

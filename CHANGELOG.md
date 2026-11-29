@@ -6,7 +6,7 @@ Notable changes to the MCP server and the in-game bridge. The server needs the b
 
 Bridge: version 25 or newer (was 24). Run `npx -y probably-stolen-mcp@latest install` with the game closed.
 
-- **Dialogue that moves credits asks for the amount.** A response that pays or receives credits reports `price` and `priceEffect`. `dialogue_action` refuses that response unless `expectedPrice` matches. The amount follows the whole branch, including a charge on a later line's start or end action, so rent, buyout, the mortgage down payment, fines, bribes, blackmail, the appraisal board, and the other priced story choices all have to be confirmed. Refusing the rent does not move credits and has no price. A nuclear-waste offer quotes 100 credits for each item the front counter can hold, and is refused when that number cannot be read (#57).
+- **Dialogue that moves credits asks for the amount.** A response that pays or receives credits reports `price` and `priceEffect`. `dialogue_action` refuses that response unless `expectedPrice` matches. The amount follows the whole branch, including a charge on a later line's start or end action, so rent, buyout, the mortgage down payment, a weekly mortgage installment, fines, bribes, blackmail, the appraisal board, and the other priced story choices all have to be confirmed. Refusing the rent does not move credits and has no price. A positive `expectedPrice` is refused when the choice currently moves no credits. A nuclear-waste offer quotes 100 credits for each item the front counter can hold, and is refused when that number cannot be read (#57).
 
 ## 0.13.0
 
