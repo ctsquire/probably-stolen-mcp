@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 
 namespace ProbablyStolenMcpBridge
@@ -316,7 +315,7 @@ namespace ProbablyStolenMcpBridge
             object shape = ItemShape(grid, "inventoryShape");
             int width, height;
             if (grid == null || shape == null || requested <= 0 || !ShapeSize(shape, out width, out height)) return -1;
-            if (GridMethod(shape, "Get") == null || GridMethod(shape, "Intersects") == null) return -1;
+            if (!GameReflect.Has(shape, "Get") || !GameReflect.Has(shape, "Intersects")) return -1;
             if (grid.slotSearchPassthroughForItemFunc != null) return -1;
 
             var items = grid.childItems;
@@ -366,67 +365,46 @@ namespace ProbablyStolenMcpBridge
 
         private static object ItemShape(object owner, string propertyName)
         {
-            if (owner == null) return null;
-            PropertyInfo property = owner.GetType().GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public);
-            return property == null ? null : property.GetValue(owner, null);
+            object shape;
+            return GameReflect.TryGet(owner, propertyName, out shape) ? shape : null;
         }
 
         /// <summary>
-        /// GridShape has method bodies, so this compiler cannot name the interface. The cell methods
-        /// are implemented on the interface, and Get returns a byte: nonzero means the cell is filled.
+        /// GridShape has method bodies, so this compiler cannot name the interface. ModReflect calls
+        /// the cell members by name. Get returns a byte: nonzero means the cell is filled.
         /// </summary>
-        private static Type GridInterface(object shape)
-        {
-            if (shape == null) return null;
-            foreach (Type type in shape.GetType().GetInterfaces())
-                if (type.Name == "GridShape") return type;
-            return null;
-        }
-
-        private static MethodInfo GridMethod(object shape, string name)
-        {
-            Type face = GridInterface(shape);
-            return face == null ? null : face.GetMethod(name, new[] { typeof(int), typeof(int) });
-        }
-
         private static bool ShapeSize(object shape, out int width, out int height)
         {
             width = 0;
             height = 0;
-            Type face = GridInterface(shape);
-            if (face == null) return false;
             int wide, high;
-            if (!GridInt(face, shape, "width", out wide) || !GridInt(face, shape, "height", out high)) return false;
+            if (!GridInt(shape, "width", out wide) || !GridInt(shape, "height", out high)) return false;
             if (wide <= 0 || high <= 0 || wide > 64 || high > 64) return false;
             width = wide;
             height = high;
             return true;
         }
 
-        private static bool GridInt(Type face, object shape, string propertyName, out int value)
+        private static bool GridInt(object shape, string propertyName, out int value)
         {
             value = 0;
-            PropertyInfo property = face.GetProperty(propertyName);
-            if (property == null) return false;
-            object raw = property.GetValue(shape, null);
-            if (raw == null || !IsIntegral(raw)) return false;
+            object raw;
+            if (!GameReflect.TryGet(shape, propertyName, out raw) || raw == null || !IsIntegral(raw)) return false;
             value = Convert.ToInt32(raw);
             return true;
         }
 
         private static bool CellBlocked(object shape, int x, int y)
         {
-            MethodInfo method = GridMethod(shape, "Get");
-            if (method == null) return false;
-            object raw = method.Invoke(shape, new object[] { x, y });
+            object raw;
+            if (!GameReflect.TryCall(shape, "Get", out raw, x, y)) return false;
             return raw != null && IsIntegral(raw) && Convert.ToInt32(raw) != 0;
         }
 
         private static bool CellIntersects(object shape, int x, int y)
         {
-            MethodInfo method = GridMethod(shape, "Intersects");
-            if (method == null) return false;
-            object raw = method.Invoke(shape, new object[] { x, y });
+            object raw;
+            if (!GameReflect.TryCall(shape, "Intersects", out raw, x, y)) return false;
             return raw is bool && (bool)raw;
         }
 
@@ -492,11 +470,8 @@ namespace ProbablyStolenMcpBridge
         private static bool TryInt(object target, string fieldName, out int value)
         {
             value = 0;
-            if (target == null) return false;
-            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (field == null) return false;
-            object raw = field.GetValue(target);
-            if (raw == null || !IsIntegral(raw)) return false;
+            object raw;
+            if (!GameReflect.TryGet(target, fieldName, out raw) || raw == null || !IsIntegral(raw)) return false;
             value = Convert.ToInt32(raw);
             return true;
         }
@@ -508,9 +483,8 @@ namespace ProbablyStolenMcpBridge
 
         private static StoreClient ClientField(object target, string fieldName)
         {
-            if (target == null) return null;
-            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            return field == null ? null : field.GetValue(target) as StoreClient;
+            object raw;
+            return GameReflect.TryGet(target, fieldName, out raw) ? raw as StoreClient : null;
         }
     }
 }
