@@ -2,6 +2,10 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## Unreleased
+
+- Releases are published to npm by CI when a version tag is pushed, through npm trusted publishing with provenance. The prebuilt bridge is now committed in `bridge/`, and a test checks that it was built from the current bridge source.
+
 ## 0.12.0
 
 Bridge: version 22 or newer (unchanged).

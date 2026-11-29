@@ -1,31 +1,57 @@
-name: Release notes
+name: Release
 
-# Push a tag such as v0.12.0 after `npm publish` to create a GitHub release from that version's CHANGELOG section.
+# Push a tag such as v0.13.0 to publish that version to npm and create a GitHub release from its
+# CHANGELOG section. npm authenticates this workflow through trusted publishing (no token), and the
+# package gets a provenance attestation. The bridge DLL is not built here: it comes from the
+# committed bridge/ folder, which a unit test ties to the current bridge source.
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: write # create the GitHub release
+  id-token: write # npm trusted publishing and provenance
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Check the tag matches package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Use an npm that supports trusted publishing (11.5.1 or newer)
+        run: npm install -g npm@latest && npm --version
+      - name: Check the tag, package.json and CHANGELOG agree
         run: |
           version="${GITHUB_REF_NAME#v}"
-          test "$(node -p "require('./package.json').version")" = "$version" || { echo "Tag $GITHUB_REF_NAME does not match package.json"; exit 1; }
+          test "$(node -p "require('./package.json').version")" = "$version" || { echo "::error::Tag $GITHUB_REF_NAME does not match package.json"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: Extract the CHANGELOG section
-        run: |
-          awk -v version="$VERSION" '
+          awk -v version="$version" '
             $0 ~ "^## " { if (found) exit; if ($2 == version) { found = 1; next } }
             found { print }
-          ' CHANGELOG.md > notes.md
-          test -s notes.md || { echo "CHANGELOG.md has no section for $VERSION"; exit 1; }
-      - name: Create the release
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
+      - run: npm ci --no-audit --no-fund
+      - name: Publish to npm
+        run: |
+          if npm view "probably-stolen-mcp@$VERSION" version >/dev/null 2>&1; then
+            echo "probably-stolen-mcp@$VERSION is already on npm; skipping publish."
+          else
+            # prepublishOnly runs the type check, lint, tests and the bundle check first.
+            npm publish --provenance --access public
+          fi
+      - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists."
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+          fi
