@@ -168,8 +168,8 @@ namespace ProbablyStolenMcpBridge
     /// Credit amount of a dialogue response. The method names are the compiler-generated names in
     /// this game build. Amounts follow the same calls those actions make (PlayerStore.ModCash,
     /// PayMoney, and the cash fields they write). Selecting a response commits its action and every
-    /// end action along the line it leads to, up to the next choice, so an empty callback whose
-    /// payment sits on a later line of that branch is quoted here too.
+    /// start and end action along the line it leads to, up to the next choice, so an empty callback
+    /// whose payment sits on a later line of that branch is quoted here too.
     /// </summary>
     internal struct CreditQuote
     {
@@ -205,6 +205,8 @@ namespace ProbablyStolenMcpBridge
             var seen = new HashSet<Dialogue>();
             while (next != null && seen.Add(next))
             {
+                if (next.startAction != null && !SameAction(next.startAction, action))
+                    quote = Combine(quote, For(next.startAction, store, ""));
                 if (next.endAction != null && !SameAction(next.endAction, action))
                     quote = Combine(quote, For(next.endAction, store, ""));
                 if (next.choices != null && next.choices.Count > 0) break;
@@ -223,6 +225,7 @@ namespace ProbablyStolenMcpBridge
             {
                 case "<CreateLandlordClient>b__1": return Pay(store.GetRentValue());
                 case "<CreateLandlordClient>b__3": return Pay(store.GetStoreBuyPrice(false));
+                case "<CreateLoanShark2>b__2":
                 case "<CreateLoanShark2>b__70_6": return Pay(store.GetMortgageDownPayment());
                 case "<CreateLoanSharkCollect>b__71_5":
                 case "<CreateLoanSharkCollect>b__71_8": return Pay(store.mortgageWeeklyPayment);
@@ -304,9 +307,10 @@ namespace ProbablyStolenMcpBridge
         {
             var entry = EmporiumEntry.Instance;
             var grid = entry == null ? null : entry.frontInvinvElement;
-            object shape = Shape(grid, "inventoryShape");
+            object shape = ItemShape(grid, "inventoryShape");
             int width, height;
             if (grid == null || shape == null || requested <= 0 || !ShapeSize(shape, out width, out height)) return -1;
+            if (GridMethod(shape, "Get") == null || GridMethod(shape, "Intersects") == null) return -1;
             if (grid.slotSearchPassthroughForItemFunc != null) return -1;
 
             var items = grid.childItems;
@@ -341,7 +345,7 @@ namespace ProbablyStolenMcpBridge
                 }
             }
             if (sample == null) return free == 0 && stackRoom == 0 && !otherStack ? 0 : -1;
-            object itemShape = Shape(sample, "modifiedShape");
+            object itemShape = ItemShape(sample, "modifiedShape");
             int footprint = 0;
             if (itemShape != null)
             {
@@ -354,29 +358,49 @@ namespace ProbablyStolenMcpBridge
             return room < 0 ? -1 : Math.Min(requested, room);
         }
 
-        private static object Shape(object owner, string propertyName)
+        private static object ItemShape(object owner, string propertyName)
         {
             if (owner == null) return null;
             PropertyInfo property = owner.GetType().GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public);
             return property == null ? null : property.GetValue(owner, null);
         }
 
+        /// <summary>
+        /// GridShape has method bodies, so this compiler cannot name the interface. The cell methods
+        /// are implemented on the interface, and Get returns a byte: nonzero means the cell is filled.
+        /// </summary>
+        private static Type GridInterface(object shape)
+        {
+            if (shape == null) return null;
+            foreach (Type type in shape.GetType().GetInterfaces())
+                if (type.Name == "GridShape") return type;
+            return null;
+        }
+
+        private static MethodInfo GridMethod(object shape, string name)
+        {
+            Type face = GridInterface(shape);
+            return face == null ? null : face.GetMethod(name, new[] { typeof(int), typeof(int) });
+        }
+
         private static bool ShapeSize(object shape, out int width, out int height)
         {
             width = 0;
             height = 0;
+            Type face = GridInterface(shape);
+            if (face == null) return false;
             int wide, high;
-            if (!ShapeInt(shape, "width", out wide) || !ShapeInt(shape, "height", out high)) return false;
+            if (!GridInt(face, shape, "width", out wide) || !GridInt(face, shape, "height", out high)) return false;
             if (wide <= 0 || high <= 0 || wide > 64 || high > 64) return false;
             width = wide;
             height = high;
             return true;
         }
 
-        private static bool ShapeInt(object shape, string propertyName, out int value)
+        private static bool GridInt(Type face, object shape, string propertyName, out int value)
         {
             value = 0;
-            PropertyInfo property = shape.GetType().GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public);
+            PropertyInfo property = face.GetProperty(propertyName);
             if (property == null) return false;
             object raw = property.GetValue(shape, null);
             if (raw == null || !IsIntegral(raw)) return false;
@@ -386,18 +410,15 @@ namespace ProbablyStolenMcpBridge
 
         private static bool CellBlocked(object shape, int x, int y)
         {
-            return InvokeCell(shape, "Get", x, y);
+            MethodInfo method = GridMethod(shape, "Get");
+            if (method == null) return false;
+            object raw = method.Invoke(shape, new object[] { x, y });
+            return raw != null && IsIntegral(raw) && Convert.ToInt32(raw) != 0;
         }
 
         private static bool CellIntersects(object shape, int x, int y)
         {
-            return InvokeCell(shape, "Intersects", x, y);
-        }
-
-        private static bool InvokeCell(object shape, string methodName, int x, int y)
-        {
-            if (shape == null) return false;
-            MethodInfo method = shape.GetType().GetMethod(methodName, new[] { typeof(int), typeof(int) });
+            MethodInfo method = GridMethod(shape, "Intersects");
             if (method == null) return false;
             object raw = method.Invoke(shape, new object[] { x, y });
             return raw is bool && (bool)raw;
@@ -408,7 +429,7 @@ namespace ProbablyStolenMcpBridge
             if (items == null) return false;
             foreach (var item in items)
             {
-                object itemShape = item == null || !GeneralHelper.IsItemOwned(item) ? null : Shape(item, "modifiedShape");
+                object itemShape = item == null || !GeneralHelper.IsItemOwned(item) ? null : ItemShape(item, "modifiedShape");
                 if (itemShape != null && CellIntersects(itemShape, x, y)) return true;
             }
             return false;
