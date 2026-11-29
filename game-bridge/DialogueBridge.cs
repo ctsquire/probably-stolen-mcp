@@ -125,7 +125,7 @@ namespace ProbablyStolenMcpBridge
                 var choice = line.choices[i];
                 string action = choice.Item1 == null ? "" : choice.Item1.name;
                 string label = bubble.TMP != null ? bubble.TMP.text : "";
-                CreditQuote quote = CreditQuote.For(choice.Item3, store, action);
+                CreditQuote quote = CreditQuote.ForPath(choice.Item3, choice.Item2, store, action);
                 rows.Add(new DialogueChoiceRow
                 {
                     choiceId = i + 1,
@@ -165,11 +165,11 @@ namespace ProbablyStolenMcpBridge
     }
 
     /// <summary>
-    /// Credit amount of a dialogue response, from the game's choice action.
-    /// The method names are the compiler-generated names in this game build. Amounts follow the
-    /// same calls those actions make (PlayerStore.ModCash, PayMoney, and the cash fields they write).
-    /// A choice that only schedules the payment as the next line's end action is quoted here too,
-    /// because selecting it is what commits the credits.
+    /// Credit amount of a dialogue response. The method names are the compiler-generated names in
+    /// this game build. Amounts follow the same calls those actions make (PlayerStore.ModCash,
+    /// PayMoney, and the cash fields they write). Selecting a response commits its action and every
+    /// end action along the line it leads to, up to the next choice, so an empty callback whose
+    /// payment sits on a later line of that branch is quoted here too.
     /// </summary>
     internal struct CreditQuote
     {
@@ -196,6 +196,23 @@ namespace ProbablyStolenMcpBridge
             return new CreditQuote { effect = "unknown" };
         }
 
+        internal static CreditQuote ForPath(Action action, Dialogue next, PlayerStore store, string actionName)
+        {
+            // Refusing the rent calls OnRentNotPaid when the line is selected and builds the
+            // following lines only then. Those lines do not charge the buyout price.
+            if (actionName == "Don't pay the rent") return None();
+            CreditQuote quote = For(action, store, actionName);
+            var seen = new HashSet<Dialogue>();
+            while (next != null && seen.Add(next))
+            {
+                if (next.endAction != null && !SameAction(next.endAction, action))
+                    quote = Combine(quote, For(next.endAction, store, ""));
+                if (next.choices != null && next.choices.Count > 0) break;
+                next = next.nextDialogue;
+            }
+            return quote;
+        }
+
         internal static CreditQuote For(Action action, PlayerStore store, string actionName)
         {
             if (actionName == "pay rent choice") return Pay(store.GetRentValue());
@@ -210,8 +227,8 @@ namespace ProbablyStolenMcpBridge
                 case "<CreateLoanSharkCollect>b__71_5":
                 case "<CreateLoanSharkCollect>b__71_8": return Pay(store.mortgageWeeklyPayment);
                 case "<CreateBusinessPermit>b__8": return Pay(PlayerStore.GetBusinessPermitPrice());
-                case "<GraftFineDialogue>b__5_0":
-                case "<GraftFineDialogue>b__5_1": return store.secData == null ? Unreadable() : Pay(store.secData.GetFineValue());
+                case "<GraftFineDialogue>b__5_0": return store.secData == null ? Unreadable() : Pay(store.secData.GetFineValue());
+                case "<GraftFineDialogue>b__5_1": return GraftRefusal(store);
                 case "<CreateBlackmailer>b__17_0": return Pay(StoreClientListSpec.GetBlackmailCost());
                 case "<CreateStoryAppraisalBoard>b__29_0":
                 case "<CreateStoryAppraisalBoard2>b__30_0": return Pay(store.GetAppraisalJoinCost());
@@ -237,15 +254,174 @@ namespace ProbablyStolenMcpBridge
                 case "<CreateGeorgioLoan>b__3":
                 case "<CreateGeorgioLoan>b__7": return PayOrUnreadable(target, "value50");
                 case "<CreateGeorgioLoanPayback>b__12_0": return Receive(store.loanOfferedToGeorgio * 4L);
-                case "<CreateRadioactiveWasteCustomer>b__24_1": return Receive(100);
-                case "<CreateRadioactiveWasteCustomer>b__24_2": return Receive(300);
-                case "<CreateRadioactiveWasteCustomer>b__24_3": return Receive(500);
+                case "<CreateRadioactiveWasteCustomer>b__24_1": return NuclearWaste(store, 1);
+                case "<CreateRadioactiveWasteCustomer>b__24_2": return NuclearWaste(store, 3);
+                case "<CreateRadioactiveWasteCustomer>b__24_3": return NuclearWaste(store, 5);
                 case "PayReward": return Receive(750);
                 case "<OnCustomerReported>b__0": return ReportReward(target);
                 case "<OnCustomerReported>b__1": return store.playerCash >= 100 ? Pay(50) : None();
                 case "<BuildNextWeekChain>g__PayOut|0": return Receive(CartelStipend());
                 default: return None();
             }
+        }
+
+        private static bool SameAction(Action left, Action right)
+        {
+            return left != null && right != null && left.Method == right.Method && Equals(left.Target, right.Target);
+        }
+
+        private static CreditQuote Combine(CreditQuote left, CreditQuote right)
+        {
+            if (left.effect == "unknown" || right.effect == "unknown") return Unreadable();
+            if (left.effect == "") return right;
+            if (right.effect == "") return left;
+            if (left.effect != right.effect) return Unreadable();
+            return left.effect == "pay" ? Pay(left.amount + right.amount) : Receive(left.amount + right.amount);
+        }
+
+        /// <summary>
+        /// The refuse line pays the fine only when the player can afford it. Otherwise it is an arrest.
+        /// </summary>
+        private static CreditQuote GraftRefusal(PlayerStore store)
+        {
+            if (store.secData == null) return Unreadable();
+            int fine = store.secData.GetFineValue();
+            return store.playerCash >= fine ? Pay(fine) : None();
+        }
+
+        /// <summary>
+        /// TakeNuclearWaste pays 100 credits for each item it places on the front counter, and it
+        /// clears not-owned items first. The quote is that count. A footprint other than one cell,
+        /// or a counter whose placement rules this cannot read, is refused.
+        /// </summary>
+        private static CreditQuote NuclearWaste(PlayerStore store, int requested)
+        {
+            int placed = WasteThatFits(store, requested);
+            return placed < 0 ? Unreadable() : Receive(100L * placed);
+        }
+
+        private static int WasteThatFits(PlayerStore store, int requested)
+        {
+            var entry = EmporiumEntry.Instance;
+            var grid = entry == null ? null : entry.frontInvinvElement;
+            object shape = Shape(grid, "inventoryShape");
+            int width, height;
+            if (grid == null || shape == null || requested <= 0 || !ShapeSize(shape, out width, out height)) return -1;
+            if (grid.slotSearchPassthroughForItemFunc != null) return -1;
+
+            var items = grid.childItems;
+            GameItem sample = null;
+            int stackRoom = 0;
+            bool otherStack = false;
+            if (items != null)
+            {
+                foreach (var item in items)
+                {
+                    if (item == null || item.identifier != "nuclear_waste")
+                    {
+                        if (item != null && GeneralHelper.IsItemOwned(item) && item.MaxNumAdd() > 0) otherStack = true;
+                        continue;
+                    }
+                    if (sample == null) sample = item;
+                    if (!GeneralHelper.IsItemOwned(item)) continue;
+                    int extra = item.MaxNumAdd();
+                    if (extra < 0 || extra == int.MaxValue) return -1;
+                    stackRoom += extra;
+                }
+            }
+            if (sample != null && WasteContrabandBlocked(store, sample)) return 0;
+
+            int free = 0;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    if (CellBlocked(shape, x, y)) continue;
+                    if (!CellOccupied(items, x, y)) free++;
+                }
+            }
+            if (sample == null) return free == 0 && stackRoom == 0 && !otherStack ? 0 : -1;
+            object itemShape = Shape(sample, "modifiedShape");
+            int footprint = 0;
+            if (itemShape != null)
+            {
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++)
+                        if (!CellBlocked(shape, x, y) && CellIntersects(itemShape, x, y)) footprint++;
+            }
+            if (footprint != 1) return -1;
+            int room = free + stackRoom;
+            return room < 0 ? -1 : Math.Min(requested, room);
+        }
+
+        private static object Shape(object owner, string propertyName)
+        {
+            if (owner == null) return null;
+            PropertyInfo property = owner.GetType().GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public);
+            return property == null ? null : property.GetValue(owner, null);
+        }
+
+        private static bool ShapeSize(object shape, out int width, out int height)
+        {
+            width = 0;
+            height = 0;
+            int wide, high;
+            if (!ShapeInt(shape, "width", out wide) || !ShapeInt(shape, "height", out high)) return false;
+            if (wide <= 0 || high <= 0 || wide > 64 || high > 64) return false;
+            width = wide;
+            height = high;
+            return true;
+        }
+
+        private static bool ShapeInt(object shape, string propertyName, out int value)
+        {
+            value = 0;
+            PropertyInfo property = shape.GetType().GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public);
+            if (property == null) return false;
+            object raw = property.GetValue(shape, null);
+            if (raw == null || !IsIntegral(raw)) return false;
+            value = Convert.ToInt32(raw);
+            return true;
+        }
+
+        private static bool CellBlocked(object shape, int x, int y)
+        {
+            return InvokeCell(shape, "Get", x, y);
+        }
+
+        private static bool CellIntersects(object shape, int x, int y)
+        {
+            return InvokeCell(shape, "Intersects", x, y);
+        }
+
+        private static bool InvokeCell(object shape, string methodName, int x, int y)
+        {
+            if (shape == null) return false;
+            MethodInfo method = shape.GetType().GetMethod(methodName, new[] { typeof(int), typeof(int) });
+            if (method == null) return false;
+            object raw = method.Invoke(shape, new object[] { x, y });
+            return raw is bool && (bool)raw;
+        }
+
+        private static bool CellOccupied(List<GameItem> items, int x, int y)
+        {
+            if (items == null) return false;
+            foreach (var item in items)
+            {
+                object itemShape = item == null || !GeneralHelper.IsItemOwned(item) ? null : Shape(item, "modifiedShape");
+                if (itemShape != null && CellIntersects(itemShape, x, y)) return true;
+            }
+            return false;
+        }
+
+        private static bool WasteContrabandBlocked(PlayerStore store, GameItem sample)
+        {
+            if (!ContrabandHelper.IsContraband(sample)) return false;
+            var client = store.currentClientInstance;
+            var blueprint = client == null ? null : client.GetClientBlueprint();
+            if (blueprint == null) return false;
+            if (blueprint.clientFaction == "FACTION_LOWER_LEVEL" && StoreReputation.IsPerkUnlocked("LLDISTRUSTED")) return true;
+            return blueprint.clientFaction == "FACTION_BLACK_MARKET" && StoreReputation.IsPerkUnlocked("BM_DISTRUSTED");
         }
 
         private static CreditQuote PayOrUnreadable(object target, string fieldName)
