@@ -64,10 +64,15 @@ describe('MCP server', () => {
   it('shows morning report and save-preservation guidance at discovery', async () => {
     const { tools } = await client.listTools();
     const day = tools.find(tool => tool.name === 'shop_day_action');
+    const sleep = tools.find(tool => tool.name === 'end_day');
     for (const guidance of [client.getInstructions(), day?.description]) {
       assert.match(guidance ?? '', /every morning.*get_shop_report.*close_report/i);
+    }
+    for (const guidance of [client.getInstructions(), sleep?.description]) {
       assert.match(guidance ?? '', /overwrite.*save.*never.*sleep.*test or inspect/i);
     }
+    assert.equal(sleep?.annotations?.destructiveHint, true);
+    assert.notEqual(day?.annotations?.destructiveHint, true);
   });
 
   it('points to the report and then the dismissal action without calling the game on its own', async () => {

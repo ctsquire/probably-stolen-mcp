@@ -19,6 +19,9 @@ const readCommands = new Set([
 ]);
 const refreshAfterAction = 'The game did not confirm the action. Call get_live_shop and inspect the outcome before retrying.';
 
+/** The bridge answered that it does not know the command, so it cannot have run. */
+class UnknownCommandError extends Error {}
+
 const outdatedBridge = (found: string): string =>
   `The running game has ${found}, but this server needs bridge version ${String(minimumBridgeVersion)} or newer. ` +
   'Close the game, run game-bridge\\build.ps1 -GameDirectory <game folder> -Install, and start the game again.';
@@ -81,7 +84,7 @@ async function readReply(path: string, id: string, version: number): Promise<Bri
   if (bridgeVersion === undefined || bridgeVersion < minimumBridgeVersion) {
     throw new Error(outdatedBridge(bridgeVersion === undefined ? 'an older bridge' : `bridge version ${String(bridgeVersion)}`));
   }
-  if (parsed.data.message === 'Unknown game action.') throw new Error(outdatedBridge('an older bridge'));
+  if (parsed.data.message === 'Unknown game action.') throw new UnknownCommandError(outdatedBridge('an older bridge'));
 
   const fields = Object.entries(parsed.data).filter(([key]) => key !== 'version' && key !== 'id');
   return { ...Object.fromEntries(fields), ok: parsed.data.ok };
@@ -134,10 +137,11 @@ export function createBridgeClient(options: BridgeClientOptions = {}): BridgeCli
       }
       throw new Error('The in-game bridge did not respond. Check that the game is running, the bridge mod is enabled, and PROBABLY_STOLEN_BRIDGE_DIR points to its ModData folder if set.');
     } catch (error) {
-      if (bridgeInstance === undefined || !published) throw error;
+      if (bridgeInstance === undefined || !published || error instanceof UnknownCommandError) throw error;
       needsStatus = true;
       if (signal?.aborted) throw error;
-      throw new Error(refreshAfterAction, { cause: error });
+      const reason = error instanceof Error ? ` (${error.message})` : '';
+      throw new Error(refreshAfterAction + reason, { cause: error });
     } finally {
       if (written) await Promise.allSettled([requestPath, temporaryPath, responsePath].map(file => rm(file, { force: true })));
     }

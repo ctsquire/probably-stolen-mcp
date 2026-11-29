@@ -39,7 +39,8 @@ const cases: Case[] = [
   ['scratch_ticket', { shopSession, inventorySnapshot, itemId: 7, redeem: false }, 'scratch_ticket'],
   ['call_next_customer', { shopSession }, 'call_next'],
   ['dismiss_current_customer', customer, 'dismiss'],
-  ['shop_day_action', { shopSession, action: 'sleep' }, 'sleep', { shopSession }],
+  ['shop_day_action', { shopSession, action: 'close_report' }, 'close_report', { shopSession }],
+  ['end_day', { shopSession }, 'sleep'],
   ['complete_trade', { ...customer, direction: 'sell', expectedPrice: 42 }, 'sell_negotiated', { ...customer, expectedPrice: 42 }],
   ['complete_trade', { ...customer, direction: 'buy', expectedPrice: 7 }, 'buy_negotiated', { ...customer, expectedPrice: 7 }],
   ['trade_all', { ...customer, direction: 'sell', expectedPrice: 64 }, 'sell_all', { ...customer, expectedPrice: 64 }],
@@ -186,7 +187,8 @@ describe('game tools', () => {
     assert.equal(tool('get_shop_report').annotations.readOnlyHint, true);
     assert.equal(tool('list_save_slots').annotations.readOnlyHint, true);
     assert.equal(tool('get_new_game_options').annotations.readOnlyHint, true);
-    for (const name of ['quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket', 'bargain']) {
+    assert.throws(() => tool('shop_day_action').plan({ shopSession, action: 'sleep' }));
+    for (const name of ['end_day', 'quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket', 'bargain']) {
       assert.equal(tool(name).annotations.destructiveHint, true, name);
     }
   });

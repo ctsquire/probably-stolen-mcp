@@ -202,10 +202,19 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'shop_day_action',
     title: 'Operate the shop day',
-    description: 'Read get_live_shop first. Every morning, read get_shop_report, then use close_report. Use open_shop to start business or close_shop to close an empty shop. Before sleeping, check canSleep, outingsLeft, and canVisitDumpingGround. Sleep advances the day and overwrites the current save. Never sleep in a save you were asked only to test or inspect. Start a new game for tests that require sleeping.',
-    inputSchema: { shopSession: token, action: z.enum(['close_report', 'open_shop', 'close_shop', 'sleep']) },
+    description: 'Read get_live_shop first. Every morning, read get_shop_report, then use close_report. Use open_shop to start business or close_shop to close an empty shop. To sleep and advance the day, use end_day, which overwrites the current save.',
+    inputSchema: { shopSession: token, action: z.enum(['close_report', 'open_shop', 'close_shop']) },
     annotations: action,
     plan: ({ action: step, shopSession }) => send(step, { shopSession }),
+  }),
+
+  defineTool({
+    name: 'end_day',
+    title: 'Sleep and save',
+    description: 'Sleep in the closed shop, pay tonight\'s nightly services, advance to the next morning, and save. Before sleeping, check canSleep, outingsLeft, and canVisitDumpingGround in get_live_shop. Sleeping overwrites the current save. Never sleep in a save you were asked only to test or inspect. Start a new game for tests that require sleeping. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token },
+    annotations: destructive,
+    plan: args => send('sleep', args),
   }),
 
   defineTool({
@@ -290,7 +299,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'trade_all',
     title: 'Sell or buy everything on the scale at once',
-    description: 'Use the negotiation panel\'s Sell All or Buy All button. To sell, first move the items to the Back counter (the scale); get_live_shop then shows sellAllValue (the total for items this customer will buy), customerBudget, and canSellAll; pass sellAllValue as expectedPrice. If a single item is refused, notBuyingReason says why. To buy, every item the customer is offering is moved onto the scale and bought together if the total is at most expectedPrice (the most you will pay) and your cash; the reply reports buyAllTotal either way. Refresh afterwards.',
+    description: 'Use the negotiation panel\'s Sell All or Buy All button. To sell, first move the items to the Back counter (the scale); get_live_shop then shows sellAllValue (the total for items this customer will buy), customerBudget, and canSellAll; pass sellAllValue as expectedPrice. If a single item is refused, notBuyingReason says why. To buy, get_live_shop shows buyAllValue (the total for every item the seller is offering), canBuyAll, and buyAllBlockReason; pass buyAllValue as expectedPrice and every offered item is moved onto the scale and bought together. Nothing is moved when the purchase is refused. Refresh afterwards.',
     inputSchema: { shopSession: token, customerToken: token, direction: z.enum(['buy', 'sell']), expectedPrice: price },
     annotations: action,
     plan: ({ direction, ...args }) => send(direction === 'buy' ? 'buy_all' : 'sell_all', args),

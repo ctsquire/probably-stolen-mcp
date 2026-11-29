@@ -107,7 +107,7 @@ async function findOffer(shopSession: string) {
     } else if (shop.canSleep) {
       const day = shop.day;
       assert.ok(day !== undefined && day < maxDay, 'No affordable seller appeared in the first five days.');
-      await call('shop_day_action', { shopSession, action: 'sleep' });
+      await call('end_day', { shopSession });
       await waitFor('the next morning', next => (next.day ?? 0) > day && next.shopSession === shopSession);
     } else {
       await delay(100);

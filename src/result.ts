@@ -14,8 +14,10 @@ export function toolResult(data: JsonObject): CallToolResult {
   };
 }
 
+/** Fields with these values are dropped. Unity writes every reply field, so most of a reply is defaults. */
 function isEmpty(value: unknown): boolean {
-  return value === false || value === '' || value === null || value === undefined || (Array.isArray(value) && value.length === 0);
+  return value === false || value === 0 || value === '' || value === null || value === undefined ||
+    (Array.isArray(value) && value.length === 0);
 }
 
 function prune(value: unknown): unknown {
@@ -29,8 +31,9 @@ function prune(value: unknown): unknown {
 }
 
 /**
- * Drops false, empty-string, null and empty-list fields from a game reply, at every depth, so
- * replies carry only what is true or present. `ok` is always kept. Numbers, including 0, stay.
+ * Drops false, zero, empty-string, null and empty-list fields from a game reply, at every depth, so
+ * replies carry only what is true or present. `ok` is always kept. Numbers inside lists stay, so
+ * per-position lists such as a bargain's successChance keep their length.
  */
 export function compactReply(reply: JsonObject): JsonObject {
   const compact = prune(reply) as JsonObject;

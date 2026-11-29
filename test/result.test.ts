@@ -14,13 +14,15 @@ describe('tool results', () => {
     });
   });
 
-  it('drops empty and false fields from game replies but keeps ok and numbers', () => {
+  it('drops empty, false and zero fields from game replies but keeps ok and other numbers', () => {
     const reply = {
       ok: false, credits: 0, customerBudget: -1, hasCustomer: false, customerName: '', offers: [],
-      rows: [{ offerId: 1, selected: false, name: 'Puice' }], nested: { a: '', b: 3 },
+      rows: [{ offerId: 1, selected: false, name: 'Puice', price: 0 }], nested: { a: '', b: 3 },
+      bargainOptions: [{ type: 'markup', successChance: [0, 40, 0] }],
     };
     assert.deepEqual(compactReply(reply), {
-      ok: false, credits: 0, customerBudget: -1, rows: [{ offerId: 1, name: 'Puice' }], nested: { b: 3 },
+      ok: false, customerBudget: -1, rows: [{ offerId: 1, name: 'Puice' }], nested: { b: 3 },
+      bargainOptions: [{ type: 'markup', successChance: [0, 40, 0] }],
     });
   });
 
