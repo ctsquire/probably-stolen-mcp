@@ -37,7 +37,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 22;
+        private const int BridgeVersion = 23;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -198,7 +198,10 @@ namespace ProbablyStolenMcpBridge
 
         private static BridgeReply NewReply(BridgeRequest request)
         {
-            return new BridgeReply { version = request.version, id = request.id, bridgeVersion = BridgeVersion };
+            return new BridgeReply
+            {
+                version = request.version, id = request.id, bridgeVersion = BridgeVersion, bridgeWarnings = GameApiCheck.Warnings,
+            };
         }
 
         /// <summary>Tells the caller a command failed inside the game instead of leaving it to time out.</summary>
@@ -882,6 +885,7 @@ namespace ProbablyStolenMcpBridge
     {
         public int version;
         public int bridgeVersion;
+        public string bridgeWarnings;
         public string bridgeInstance;
         public bool actionMayHaveRun;
         public string id;

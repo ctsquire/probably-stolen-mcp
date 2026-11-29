@@ -15,7 +15,8 @@ const instructions = 'Probably Stolen game reference and local in-game controls.
   'Every morning, read get_shop_report, then close the tablet with shop_day_action close_report. Sleeping (end_day) overwrites the current save. Never sleep with end_day in a save you were asked only to test or inspect. Use start_new_game for tests that require sleeping. ' +
   'Game calls return in about 20-60 ms, so play at the speed of the game, not a timer: poll for game transitions instead of adding fixed delays between calls; use the latest reliable shop state, and refresh with get_live_shop when an action may have left the state stale or the game is mid-transition. ' +
   'Live replies may include actionHints naming tools for the current situation. Choose only what fits the user\'s request, and take tokens and IDs from the latest relevant reply. ' +
-  'Game replies omit false, empty and absent fields: a missing flag means false and a missing list means none.';
+  'Game replies omit false, zero, empty and absent fields: a missing flag means false, a missing number means 0, and a missing list means none. ' +
+  'If a reply includes bridgeWarnings, tell the user: the game was updated in a way the bridge does not fully support.';
 
 export function createServer({ install, wiki, bridge }: ServerDependencies): McpServer {
   const server = new McpServer({ name: 'probably-stolen', version: serverVersion }, { instructions });
