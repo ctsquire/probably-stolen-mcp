@@ -1,6 +1,6 @@
 # Probably Stolen MCP
 
-A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://store.steampowered.com/app/4348910/). It works with MCP clients that launch local servers over standard input and output. Reference tools work while the game is closed. Live tools communicate with an installed mod through the game's `ModData` folder and use the game's own methods.
+A local companion for [Probably Stolen – Cyberpunk Shopkeeper Sim](https://store.steampowered.com/app/4348910/) that lets Claude and other AI assistants play the game with you: run the shop, serve and haggle with customers, manage stock, scavenge after hours, and look things up on the wiki. It works with MCP clients that launch local servers over standard input and output. Reference tools work while the game is closed. Live tools communicate with an installed mod through the game's `ModData` folder and use the game's own methods.
 
 > This is an unofficial fan project. It is not affiliated with, endorsed by, or supported by Questing Goose Studio. You need your own legitimate copy of Probably Stolen to use the live tools. The bridge is a mod loaded through the game's own Mods menu; it only uses the game's own actions and does not edit saves.
 
@@ -41,7 +41,7 @@ To update, close the game and run `npx -y probably-stolen-mcp@latest install` ag
 | --- | --- |
 | `search_wiki` | Finds items, characters, mechanics, and guides on the [Probably Stolen Wiki](https://probablystolen.wiki.gg/). |
 | `get_wiki_page` | Returns item facts, section links, excerpts, and sample table rows. Pass `section` to focus on a heading such as `Obtaining`. |
-| `get_install_info` | Checks the configured game folder, finds Steam, and reports where achievement definitions will be read from. |
+| `get_install_info` | Finds the game folder (from `PROBABLY_STOLEN_GAME_DIR` or Steam's libraries) and Steam, and reports where achievement definitions will be read from. |
 | `list_achievements` | Reads achievement definitions from Steam’s local cache. Set `includeHidden` to `true` to allow hidden entries. |
 | `get_live_shop` | Reads day, credits, customer, available actions, and after-hours status, including departure blockers and search risks. |
 | `get_shop_report` | Reads the morning report tablet: upcoming events and their price effects, rent and buyout notices, wealth, attractiveness, perks, and nightly service costs. |
@@ -109,7 +109,7 @@ You can turn off live controls from the game's **Mods** menu. The bridge operate
 
 Replies leave out fields that are false, zero, empty, or absent: a missing flag means false, a missing number means 0, and a missing list means none. Numbers inside lists, such as a bargain's per-percent `successChance`, are kept. When a game update renames a private member the bridge reads, every reply carries `bridgeWarnings` naming it and what may be wrong as a result (bargain outcomes, ending details, or item tooltips).
 
-To try an item transfer, ask Codex to list your live inventory. Then name an item and where it should go, such as “Move one water filter to the front counter.” The game picks a legal slot in the destination. The tool returns the number of units it moved. Read the inventory again before each move because item and container IDs belong to the latest inventory snapshot.
+To try an item transfer, ask Claude to list your live inventory. Then name an item and where it should go, such as “Move one water filter to the front counter.” The game picks a legal slot in the destination. The tool returns the number of units it moved. Read the inventory again before each move because item and container IDs belong to the latest inventory snapshot.
 
 ## Scavenge after closing
 
@@ -259,8 +259,8 @@ npm.cmd run build
 node test/live-trade.ts
 ```
 
-The script launches the compiled MCP over stdio and starts a fresh Generalist run. It looks for an affordable item over the first five days and saves only to its new slot if it needs to advance the day. It checks the exact change in credits and owned inventory, and confirms that both a stale quote and a departed customer's token are refused. It returns to the main menu on success. If the script stops early, return to the main menu before trying again.
+The script launches the compiled MCP over stdio and starts a fresh Apprentice run. It looks for an affordable item over the first five days and saves only to its new slot if it needs to advance the day. It checks the exact change in credits and owned inventory, and confirms that both a stale quote and a departed customer's token are refused. It returns to the main menu on success. If the script stops early, return to the main menu before trying again.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The license covers this project's own code only. Probably Stolen, its name, code, and assets belong to Questing Goose Studio and their respective owners. This project ships no game files, game assemblies, or decompiled game code, and contributions must not add any.
+MIT. See [LICENSE](LICENSE). The license covers this project's own code only. Probably Stolen, its name, code, and assets belong to Questing Goose Studio and their respective owners. This project ships no game files, game assemblies, or decompiled game code, and contributions must not add any. The npm package includes the bridge DLL compiled from this project's own source in `game-bridge/`; it references the game's assemblies when loaded but does not contain them.
