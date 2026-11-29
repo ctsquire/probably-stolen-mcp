@@ -37,6 +37,12 @@ const inventorySchema = replySchema.extend({
   inventoryItems: z.array(z.object({ name: z.string(), quantity: z.number() })).default([]),
 });
 type Shop = z.infer<typeof shopSchema>;
+const listingSchema = replySchema.extend({
+  inventorySnapshot: z.string(),
+  inventoryItems: z.array(z.object({ itemId: z.number(), containerId: z.number(), name: z.string(), quantity: z.number(), canMove: z.boolean().optional() })).default([]),
+  inventoryContainers: z.array(z.object({ containerId: z.number(), name: z.string(), acceptsItems: z.boolean().optional() })).default([]),
+});
+const moveSchema = replySchema.extend({ movedQuantity: z.number().optional(), inventory: listingSchema });
 
 assert.equal(process.platform, 'win32', 'Run this smoke test with the Windows game.');
 const client = new Client({ name: 'probably-stolen-live-trade', version: '1.0.0' });
@@ -168,6 +174,41 @@ try {
   assert.equal((await status()).credits, credits - price);
   assert.equal(await inventoryQuantity(offer.name), after);
   console.log('Stale prices and departed customers were refused without changing credits or inventory.');
+
+  // A successful move returns the refreshed inventory, and its IDs work for the next move.
+  const listing = listingSchema.parse(await call('list_live_inventory', { query: offer.name, limit: 100 }));
+  const row = listing.inventoryItems.find(item => item.name === offer.name && item.canMove === true);
+  assert.ok(row, `No movable ${offer.name} in the inventory.`);
+  const home = listing.inventoryContainers.find(container => container.containerId === row.containerId);
+  assert.ok(home);
+  const targets = listing.inventoryContainers.filter(container => container.acceptsItems === true &&
+    container.containerId !== row.containerId && /^(Shop inventory|Display case)$/.test(container.name));
+  let moved: z.infer<typeof moveSchema> | undefined;
+  for (const target of targets) {
+    const result = await client.callTool({ name: 'move_item', arguments: {
+      shopSession, inventorySnapshot: listing.inventorySnapshot, itemId: row.itemId, destinationId: target.containerId, quantity: 1,
+    } });
+    if (result.isError === true) continue;
+    moved = moveSchema.parse(result.structuredContent);
+    console.log(`Moved 1 × ${offer.name} from ${home.name} to ${target.name}.`);
+    break;
+  }
+  assert.ok(moved, `${offer.name} could not be moved to ${targets.map(target => target.name).join(' or ') || 'another root container'}.`);
+  assert.equal(moved.movedQuantity, 1);
+  assert.notEqual(moved.inventory.inventorySnapshot, listing.inventorySnapshot, 'The move reply did not carry a fresh inventory snapshot.');
+  const movedRow = moved.inventory.inventoryItems.find(item => item.name === offer.name && item.containerId !== row.containerId && item.canMove === true);
+  const homeAgain = moved.inventory.inventoryContainers.find(container => container.name === home.name);
+  assert.ok(movedRow && homeAgain, 'The refreshed inventory does not show the moved item and its original container.');
+  const back = moveSchema.parse((await client.callTool({ name: 'move_item', arguments: {
+    shopSession, inventorySnapshot: moved.inventory.inventorySnapshot, itemId: movedRow.itemId, destinationId: homeAgain.containerId, quantity: 1,
+  } })).structuredContent);
+  assert.equal(back.ok, true, `Moving back with the refreshed IDs failed: ${back.message ?? ''}`);
+  assert.equal(await inventoryQuantity(offer.name), after, 'Moving the item changed how many units are owned.');
+  console.log('The move reply carried a fresh inventory, and its IDs moved the item back.');
+
+  const { resources } = await client.listResources();
+  assert.ok(resources.some(resource => resource.uri === 'probably-stolen://guide/gameplay/bargain'), 'The gameplay guide resources are missing.');
+  console.log(`The packaged server serves ${String(resources.length)} gameplay guide resources.`);
 
   assert.equal((await status()).shopSession, shopSession);
   await call('exit_to_main_menu', { shopSession });
