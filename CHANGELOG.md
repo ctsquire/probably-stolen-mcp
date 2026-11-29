@@ -2,7 +2,7 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
-## Unreleased
+## 0.13.0
 
 Bridge: version 24 or newer (was 22). Run `npx -y probably-stolen-mcp@latest install` with the game closed.
 
