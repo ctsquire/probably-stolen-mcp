@@ -518,14 +518,17 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'dialogue_action',
     title: 'Advance a line or select a displayed response',
-    description: 'Read the current line, speaker, dialogueToken, and dialogueChoices in get_live_shop. Advance one step or select an enabled choice by choiceId. Refresh after every action because the conversation can advance on its own.',
-    inputSchema: { shopSession: token, dialogueToken: token, action: z.enum(['advance', 'choose']), choiceId: rowId.optional() },
+    description: 'Read the current line, speaker, dialogueToken, and dialogueChoices in get_live_shop. Advance one step or select an enabled choice by choiceId. A choice with priceEffect pay or receive moves that many credits: pass its price as expectedPrice. A positive expectedPrice is refused when that choice currently moves no credits. Refresh after every action because the conversation can advance on its own.',
+    inputSchema: { shopSession: token, dialogueToken: token, action: z.enum(['advance', 'choose']), choiceId: rowId.optional(), expectedPrice: price.optional() },
     annotations: destructive,
-    plan: ({ action: step, choiceId, ...args }) => {
+    plan: ({ action: step, choiceId, expectedPrice, ...args }) => {
       if ((step === 'choose') !== (choiceId !== undefined)) {
         return { error: 'Pass a choiceId only when choosing a displayed response.' };
       }
-      return send(`${step}_dialogue`, { ...args, choiceId });
+      if (step !== 'choose' && expectedPrice !== undefined) {
+        return { error: 'Pass expectedPrice only when choosing a response that shows a price.' };
+      }
+      return send(`${step}_dialogue`, { ...args, choiceId, expectedPrice });
     },
   }),
 

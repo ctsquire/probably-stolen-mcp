@@ -39,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 24;
+        private const int BridgeVersion = 25;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -319,7 +319,8 @@ namespace ProbablyStolenMcpBridge
                 .Append(",\"acceptsItems\":").Append(x.acceptsItems ? "true" : "false").Append('}'));
             AppendRows(b, basic, "dialogueChoices", reply.dialogueChoices, (builder, x) => builder
                 .Append("{\"choiceId\":").Append(N(x.choiceId)).Append(",\"label\":").Append(Quote(x.label))
-                .Append(",\"actionName\":").Append(Quote(x.actionName)).Append(",\"enabled\":").Append(x.enabled ? "true" : "false").Append('}'));
+                .Append(",\"actionName\":").Append(Quote(x.actionName)).Append(",\"enabled\":").Append(x.enabled ? "true" : "false")
+                .Append(",\"price\":").Append(N(x.price)).Append(",\"priceEffect\":").Append(Quote(x.priceEffect ?? "")).Append('}'));
             AppendRows(b, basic, "customerOffers", reply.customerOffers, (builder, x) => builder
                 .Append("{\"offerId\":").Append(N(x.offerId)).Append(",\"name\":").Append(Quote(x.name))
                 .Append(",\"quantity\":").Append(N(x.quantity)).Append(",\"location\":").Append(Quote(x.location))

@@ -60,7 +60,15 @@ export function actionHints(tool: string, shop: BridgeReply): ActionHint[] {
     if (shop.canAdvanceDialogue === true) {
       hints.push({ tool: 'dialogue_action', action: 'advance', reason: 'Pass the current dialogueToken to advance the line.' });
     } else if (rows(shop.dialogueChoices).some(choice => choice.enabled === true)) {
-      hints.push({ tool: 'dialogue_action', action: 'choose', reason: 'Use the current dialogueToken and an enabled choiceId that fits the request.' });
+      const movesCredits = rows(shop.dialogueChoices).some(choice => choice.enabled === true &&
+        (choice.priceEffect === 'pay' || choice.priceEffect === 'receive'));
+      hints.push({
+        tool: 'dialogue_action',
+        action: 'choose',
+        reason: movesCredits
+          ? 'Use the current dialogueToken and an enabled choiceId. If that choice has a price, pass it as expectedPrice.'
+          : 'Use the current dialogueToken and an enabled choiceId that fits the request.',
+      });
     }
     return hints;
   }

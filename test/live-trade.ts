@@ -31,7 +31,9 @@ const shopSchema = replySchema.extend({
   })).default([]),
   canAdvanceDialogue: z.boolean().optional(),
   dialogueToken: z.string().optional(),
-  dialogueChoices: z.array(z.object({ choiceId: z.number(), enabled: z.boolean().optional() })).default([]),
+  dialogueChoices: z.array(z.object({
+    choiceId: z.number(), enabled: z.boolean().optional(), price: z.number().optional(), priceEffect: z.string().optional(),
+  })).default([]),
 });
 const inventorySchema = replySchema.extend({
   inventoryItems: z.array(z.object({ name: z.string(), quantity: z.number() })).default([]),
@@ -94,9 +96,13 @@ async function findOffer(shopSession: string) {
     } else if (shop.canAdvanceDialogue && shop.dialogueToken) {
       await call('dialogue_action', { shopSession, dialogueToken: shop.dialogueToken, action: 'advance' });
     } else if (shop.dialogueToken && shop.dialogueChoices.some(choice => choice.enabled)) {
-      const choice = shop.dialogueChoices.find(entry => entry.enabled);
+      const choice = shop.dialogueChoices.find(entry => entry.enabled && entry.priceEffect !== 'unknown');
       assert.ok(choice);
-      await call('dialogue_action', { shopSession, dialogueToken: shop.dialogueToken, action: 'choose', choiceId: choice.choiceId });
+      const priced = choice.priceEffect === 'pay' || choice.priceEffect === 'receive';
+      await call('dialogue_action', {
+        shopSession, dialogueToken: shop.dialogueToken, action: 'choose', choiceId: choice.choiceId,
+        ...(priced ? { expectedPrice: choice.price } : {}),
+      });
     } else if (shop.canDismiss && shop.customerToken) {
       // The customer can be dismissible before their items reach the counter.
       if (shop.customerIntent?.startsWith('SELL') && shop.customerOffers.length === 0 && Date.now() - customerArrivedAt < 5_000) {
