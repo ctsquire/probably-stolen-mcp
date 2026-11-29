@@ -6,10 +6,15 @@ type ActionHint = { tool: string; reason: string; action?: string };
 // the state from before the move, so wait for a fresh status before giving guidance.
 const liveTools = new Set([
   'get_live_shop', 'get_shop_report', 'start_new_game', 'load_save_slot', 'continue_playing',
-  'shop_day_action', 'dialogue_action', 'barter_action', 'afterhours_action',
+  'shop_day_action', 'end_day', 'dialogue_action', 'barter_action', 'afterhours_action',
   'call_next_customer', 'dismiss_current_customer', 'use_item', 'use_item_on_item', 'tester_action',
-  'select_customer_offer', 'weigh_on_scale', 'complete_trade',
+  'select_customer_offer', 'weigh_on_scale', 'complete_trade', 'trade_all', 'bargain', 'accept_wholesale',
+  'buy_information', 'deliver_gun_order', 'pay_rent', 'buy_property', 'appraise_item', 'inspection_action',
+  'expose_claim', 'report_current_customer', 'shotgun_action',
 ]);
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const rows = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isObject) : []);
 
 const outingRoutes = [
   ['canVisitDumpingGround', 'visit_dumping_ground', 'Go scavenging at the Dumping Ground.'],
@@ -45,14 +50,19 @@ export function actionHints(tool: string, shop: BridgeReply): ActionHint[] {
   }
 
   if (shop.dialogueToken) {
+    const hints: ActionHint[] = [];
+    if (shop.canBuyProperty === true) {
+      hints.push({ tool: 'buy_property', reason: 'The Landlord is offering the buyout; pass propertyPrice as expectedPrice to buy the shop.' });
+    }
+    if (shop.canPayRentNow === true) {
+      hints.push({ tool: 'pay_rent', reason: 'Pay the quoted rentAmount with the current dialogueToken.' });
+    }
     if (shop.canAdvanceDialogue === true) {
-      return [{ tool: 'dialogue_action', action: 'advance', reason: 'Pass the current dialogueToken to advance the line.' }];
+      hints.push({ tool: 'dialogue_action', action: 'advance', reason: 'Pass the current dialogueToken to advance the line.' });
+    } else if (rows(shop.dialogueChoices).some(choice => choice.enabled === true)) {
+      hints.push({ tool: 'dialogue_action', action: 'choose', reason: 'Use the current dialogueToken and an enabled choiceId that fits the request.' });
     }
-    const choices: unknown[] = Array.isArray(shop.dialogueChoices) ? shop.dialogueChoices : [];
-    if (choices.some(choice => typeof choice === 'object' && choice !== null && 'enabled' in choice && choice.enabled === true)) {
-      return [{ tool: 'dialogue_action', action: 'choose', reason: 'Use the current dialogueToken and an enabled choiceId that fits the request.' }];
-    }
-    return [];
+    return hints;
   }
   if (shop.testerOpen) return testerHints(shop);
   if (shop.barterActive === true) return barterHints(shop);
@@ -102,13 +112,36 @@ function barterHints(shop: BridgeReply): ActionHint[] {
 
 function tradeHints(shop: BridgeReply): ActionHint[] {
   const hints: ActionHint[] = [];
-  const offers: unknown[] = Array.isArray(shop.customerOffers) ? shop.customerOffers : [];
-  if (offers.some(offer => typeof offer === 'object' && offer !== null && 'canSelect' in offer &&
-    offer.canSelect === true && (!('selected' in offer) || offer.selected !== true))) {
+  const offers = rows(shop.customerOffers);
+  if (offers.some(offer => offer.canSelect === true && offer.selected !== true)) {
     hints.push({ tool: 'select_customer_offer', reason: 'Choose a selectable offerId and pass the current customerToken and offerToken.' });
+  }
+  if (offers.some(offer => offer.inspectable === true)) {
+    hints.push({ tool: 'inspection_action', action: 'inspect', reason: 'Look closely at an inspectable offer before trading for it.' });
   }
   if (shop.canWeighItem === true) {
     hints.push({ tool: 'weigh_on_scale', reason: 'Record the weight of the item on the scale in the notebook.' });
+  }
+  if (shop.customerIntent === 'APPRAISAL_SERVICE' && offers.length > 0) {
+    hints.push({ tool: 'appraise_item', reason: 'Quote a value for the item the customer brought.' });
+  }
+  if (shop.canDeliverGunOrder === true) {
+    hints.push({ tool: 'deliver_gun_order', reason: 'The gun meets the order; pass gunOrderReward as expectedPrice.' });
+  }
+  if (shop.canBuyInformation === true) {
+    hints.push({ tool: 'buy_information', reason: 'Pay infoPrice to hear what the information dealer knows.' });
+  }
+  if (shop.canAcceptWholesale === true) {
+    hints.push({ tool: 'accept_wholesale', reason: 'Buy the whole offer at wholesalePrice.' });
+  }
+  if (shop.canBuyAll === true) {
+    hints.push({ tool: 'trade_all', action: 'buy', reason: 'Buy every offered item together; pass buyAllValue as expectedPrice.' });
+  }
+  if (shop.canSellAll === true) {
+    hints.push({ tool: 'trade_all', action: 'sell', reason: 'Sell everything on the scale the customer wants; pass sellAllValue as expectedPrice.' });
+  }
+  if (shop.bargainAvailable === true && rows(shop.bargainOptions).some(option => option.canOffer === true)) {
+    hints.push({ tool: 'bargain', reason: 'Compare successChance and leaveChance in bargainOptions before adjusting the price.' });
   }
   if (shop.canBuy === true) {
     hints.push({ tool: 'complete_trade', reason: 'To buy, use direction buy with the current customerToken and negotiatedPrice as expectedPrice.' });

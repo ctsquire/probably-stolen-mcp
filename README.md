@@ -49,7 +49,8 @@ A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https:
 | `move_item` | Moves a whole item stack or a specified quantity to a different listed container when a legal slot is available. |
 | `use_item_on_item` | Uses an owned item on an inventory item or a current customer offer, including testing a sample with a scanner. |
 | `scratch_ticket` | Scratches all panels of an owned Scratcher Ticket at the shop or Dumping Ground and cashes in a win unless told not to. |
-| `shop_day_action` | Opens or closes the shop and advances the day. Every morning, read `get_shop_report`, then use `close_report`. Sleeping overwrites the current save. Never sleep in a save opened only for testing or inspection. |
+| `shop_day_action` | Closes the morning report and opens or closes the shop. Every morning, read `get_shop_report`, then use `close_report`. |
+| `end_day` | Sleeps, pays the nightly services, and advances to the next morning. Sleeping overwrites the current save, so this tool is marked destructive. Never sleep in a save opened only for testing or inspection. |
 | `fit_gun_mod` | Fits an owned gun mod into the first free compatible slot of a gun, including a customer's gun left for a service order. |
 | `deliver_gun_order` | Hands over the gun for a custom gun order once every mandatory stat is met, at the quoted reward. |
 | `complete_trade` | Completes the currently negotiated purchase or sale, guarded by customer token and expected price. |
@@ -133,7 +134,7 @@ When a customer's `customerIntent` is `GUNSMITH`, `get_live_shop` shows the orde
 
 ## Sell or buy several items at once
 
-For a buying customer, `customerWants` lists the item types they buy and `customerRefuses` the types they turn down, as the negotiation panel's Interests and Restrictions rows do. `customerRestrictions` adds rules such as wanting variety or refusing contraband, and `customerAttractedBy` names the item or type that brought them in. To sell, move the items to the **Back counter**. `get_live_shop` reports `sellAllValue`, `customerBudget`, and `canSellAll`; call `trade_all` with `sell` and `sellAllValue`. When a single item is refused, `notBuyingReason` gives the game's reason. To buy a seller's whole offer, call `trade_all` with `buy` and the most you will pay as `expectedPrice`; the reply reports `buyAllTotal` if the total is higher.
+For a buying customer, `customerWants` lists the item types they buy and `customerRefuses` the types they turn down, as the negotiation panel's Interests and Restrictions rows do. `customerRestrictions` adds rules such as wanting variety or refusing contraband, and `customerAttractedBy` names the item or type that brought them in. To sell, move the items to the **Back counter**. `get_live_shop` reports `sellAllValue`, `customerBudget`, and `canSellAll`; call `trade_all` with `sell` and `sellAllValue`. When a single item is refused, `notBuyingReason` gives the game's reason. To buy a seller's whole offer, read `buyAllValue`, `canBuyAll`, and `buyAllBlockReason`, then call `trade_all` with `buy` and `buyAllValue` as `expectedPrice`. A refused purchase leaves the counters untouched.
 
 ## Check items and call out false claims
 
@@ -206,6 +207,8 @@ The server finds the bridge's request folder under `%USERPROFILE%\AppData\LocalL
 ## Develop
 
 The server is written in TypeScript (`src/`) with strict compiler settings, linted with ESLint and typescript-eslint, and tested with the Node.js test runner. GitHub Actions runs every check on each push.
+
+CI does not compile the C# bridge (`game-bridge/`): it builds against the game's own assemblies, which cannot be redistributed. Build it locally with `build.ps1` and test bridge changes in the running game, for example with the live trade smoke test below. The unit tests do check that every command the server sends appears in the bridge source.
 
 | Command | What it does |
 | --- | --- |

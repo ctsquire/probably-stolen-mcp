@@ -53,6 +53,28 @@ describe('live action hints', () => {
     ]);
   });
 
+  it('names the Landlord payments alongside the dialogue step', () => {
+    const landlord = { dialogueToken: 'line', dialogueChoices: [{ choiceId: 1, enabled: true }] };
+    assert.deepEqual(commands({ ...landlord, canBuyProperty: true, canPayRentNow: true }), [
+      'buy_property', 'pay_rent', 'dialogue_action choose',
+    ]);
+    assert.deepEqual(commands({ ...landlord, canPayRentNow: true }, 'dialogue_action'), ['pay_rent', 'dialogue_action choose']);
+  });
+
+  it('points to every deal the counter currently allows', () => {
+    assert.deepEqual(commands({ hasCustomer: true, canDeliverGunOrder: true }), ['deliver_gun_order']);
+    assert.deepEqual(commands({ hasCustomer: true, canBuyInformation: true }, 'bargain'), ['buy_information']);
+    assert.deepEqual(commands({ hasCustomer: true, canAcceptWholesale: true, canBuyAll: true, customerOffers: [{ canSelect: true }] }), [
+      'select_customer_offer', 'accept_wholesale', 'trade_all buy',
+    ]);
+    assert.deepEqual(commands({ hasCustomer: true, canSellAll: true, canSell: true }, 'trade_all'), ['trade_all sell', 'complete_trade']);
+    assert.deepEqual(commands({ hasCustomer: true, bargainAvailable: true, bargainOptions: [{ canOffer: false }, { canOffer: true }] }), ['bargain']);
+    assert.deepEqual(commands({ hasCustomer: true, bargainAvailable: true, bargainOptions: [{ canOffer: false }] }), []);
+    assert.deepEqual(commands({ hasCustomer: true, customerIntent: 'APPRAISAL_SERVICE', customerOffers: [{ inspectable: true }] }), [
+      'inspection_action inspect', 'appraise_item',
+    ]);
+  });
+
   it('waits for travel and explains what to do with outing ground items before returning', () => {
     assert.deepEqual(commands({ shopState: 'CLOSED', canVisitCommissary: true, canSleep: true }), ['afterhours_action visit_commissary']);
     assert.deepEqual(commands({ outingInTransit: true, outingLocation: 'commissary' }, 'afterhours_action'), ['get_live_shop']);

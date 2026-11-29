@@ -197,6 +197,30 @@ describe('bridge client', () => {
     }
   });
 
+  it('does not lock actions when the bridge refuses an unknown command', async () => {
+    const game = await startFakeGame(request => request.command === 'fish_tank_action'
+      ? { ok: false, message: 'Unknown game action.' }
+      : { ok: true });
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+      await assert.rejects(client.send('fish_tank_action', {}), /older bridge/);
+      assert.equal((await client.send('call_next', {})).ok, true);
+    } finally {
+      await game.stop();
+    }
+  });
+
+  it('says why an action reply could not be used and locks until a refresh', async () => {
+    const game = await startFakeGame(request => request.command === 'call_next' ? { ok: 'yes' } : { ok: true });
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+      await assert.rejects(client.send('call_next', {}), /get_live_shop.*does not understand/);
+      await assert.rejects(client.send('dismiss', {}), /get_live_shop/);
+    } finally {
+      await game.stop();
+    }
+  });
+
   it('refuses a bridge older than the server needs', async () => {
     const game = await startFakeGame(() => ({ ok: true, bridgeVersion: minimumBridgeVersion - 1 }));
     try {

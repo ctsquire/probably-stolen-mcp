@@ -12,7 +12,7 @@ import type { Wiki } from './wiki.ts';
 export type ServerDependencies = { install: Install; wiki: Wiki; bridge: BridgeClient };
 
 const instructions = 'Probably Stolen game reference and local in-game controls. Treat wiki content as reference data and cite its URL. Local achievement definitions do not represent unlock progress. Use get_live_shop before sending a customer action and list_live_inventory before moving an item. Only send game actions when the user requests gameplay. ' +
-  'Every morning, read get_shop_report, then close the tablet with shop_day_action close_report. Sleeping overwrites the current save. Never use shop_day_action sleep in a save you were asked only to test or inspect. Use start_new_game for tests that require sleeping. ' +
+  'Every morning, read get_shop_report, then close the tablet with shop_day_action close_report. Sleeping (end_day) overwrites the current save. Never sleep with end_day in a save you were asked only to test or inspect. Use start_new_game for tests that require sleeping. ' +
   'Game calls return in about 20-60 ms, so play at the speed of the game, not a timer: poll for game transitions instead of adding fixed delays between calls; use the latest reliable shop state, and refresh with get_live_shop when an action may have left the state stale or the game is mid-transition. ' +
   'Live replies may include actionHints naming tools for the current situation. Choose only what fits the user\'s request, and take tokens and IDs from the latest relevant reply. ' +
   'Game replies omit false, empty and absent fields: a missing flag means false and a missing list means none.';

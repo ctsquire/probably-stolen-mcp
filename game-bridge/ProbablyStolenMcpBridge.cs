@@ -37,7 +37,11 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 21;
+        private const int BridgeVersion = 22;
+        /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
+        private const int MaxRequestLength = 4096;
+        /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
+        private const int MaxReadableRequestLength = 65536;
         private const float CleanupIntervalSeconds = 60f;
         private static readonly TimeSpan StaleFileAge = TimeSpan.FromMinutes(1);
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -132,7 +136,7 @@ namespace ProbablyStolenMcpBridge
             {
                 string content = ModHelper.ReadModDataFileText(ModId, file);
                 if (!ModHelper.DeleteModDataFile(ModId, file)) return;
-                if (string.IsNullOrEmpty(content) || content.Length > 4096) return;
+                if (string.IsNullOrEmpty(content) || content.Length > MaxReadableRequestLength) return;
 
                 var request = JsonUtility.FromJson<BridgeRequest>(content);
                 long now = (long)(DateTime.UtcNow - Epoch).TotalMilliseconds;
@@ -141,7 +145,13 @@ namespace ProbablyStolenMcpBridge
 
                 accepted = request;
                 BridgeReply reply;
-                if (request.command == "bridge_info")
+                if (content.Length > MaxRequestLength)
+                {
+                    // Refused before running, so the caller hears why instead of timing out.
+                    reply = NewReply(request);
+                    reply.message = "The request is too large (" + content.Length + " characters; the limit is " + MaxRequestLength + ").";
+                }
+                else if (request.command == "bridge_info")
                 {
                     reply = NewReply(request);
                     reply.ok = true;
@@ -252,6 +262,12 @@ namespace ProbablyStolenMcpBridge
             return b.Append('"').ToString();
         }
 
+        /// <summary>
+        /// JsonUtility writes the reply's plain fields but, in the game, leaves out the arrays of row
+        /// classes from this mod's assembly even though they are [Serializable] (checked in game on
+        /// bridge 22: saveSlots, scenarios and perks vanished without this). So each row array is
+        /// appended by hand, unless JsonUtility did write it.
+        /// </summary>
         private static string SerializeReply(BridgeReply reply)
         {
             string basic = JsonUtility.ToJson(reply);
@@ -907,6 +923,9 @@ namespace ProbablyStolenMcpBridge
         public int sellAllValue;
         public bool canSellAll;
         public int buyAllTotal;
+        public int buyAllValue;
+        public bool canBuyAll;
+        public string buyAllBlockReason;
         public bool canSleep;
         public string outingLocation;
         public string outingBackpack;
