@@ -35,11 +35,13 @@ namespace ProbablyStolenMcpBridge
     public sealed class BridgeRunner : MonoBehaviour
     {
         private const string ModId = "probably_stolen_mcp_bridge";
-        private const int ProtocolVersion = 1;
-        private const int BridgeVersion = 20;
+        private const int ReadProtocolVersion = 1;
+        private const int ActionProtocolVersion = 2;
+        private const int BridgeVersion = 21;
         private const float CleanupIntervalSeconds = 60f;
         private static readonly TimeSpan StaleFileAge = TimeSpan.FromMinutes(1);
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        private readonly string bridgeInstance = Guid.NewGuid().ToString("N");
         internal ModLog Log;
         private float nextPoll;
         private float nextCleanup;
@@ -134,11 +136,28 @@ namespace ProbablyStolenMcpBridge
 
                 var request = JsonUtility.FromJson<BridgeRequest>(content);
                 long now = (long)(DateTime.UtcNow - Epoch).TotalMilliseconds;
-                if (request == null || request.version != ProtocolVersion || request.id != id ||
+                if (request == null || (request.version != ReadProtocolVersion && request.version != ActionProtocolVersion) || request.id != id ||
                     request.expiresAtMs <= now || request.expiresAtMs > now + 15000) return;
 
                 accepted = request;
-                BridgeReply reply = Execute(request);
+                BridgeReply reply;
+                if (request.command == "bridge_info")
+                {
+                    reply = NewReply(request);
+                    reply.ok = true;
+                    reply.bridgeInstance = bridgeInstance;
+                }
+                else if (request.version == ReadProtocolVersion && !IsReadCommand(request.command))
+                {
+                    reply = NewReply(request);
+                    reply.message = "Update the Probably Stolen MCP server to send gameplay actions to this bridge.";
+                }
+                else if (request.version == ActionProtocolVersion && request.bridgeInstance != bridgeInstance)
+                {
+                    reply = NewReply(request);
+                    reply.message = "The bridge restarted. Read the live shop before sending another action.";
+                }
+                else reply = Execute(request);
                 ModHelper.WriteModDataFileText(ModId, "response-" + id + ".json", SerializeReply(reply));
             }
             catch (Exception error)
@@ -148,20 +167,39 @@ namespace ProbablyStolenMcpBridge
             }
         }
 
+        private static bool IsReadCommand(string command)
+        {
+            switch (command)
+            {
+                case "status":
+                case "inventory":
+                case "list_saves":
+                case "new_game_options":
+                case "list_commissary":
+                case "report":
+                case "capture_screen":
+                case "list_phone_contacts":
+                case "list_wild_upgrades":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static BridgeReply NewReply(BridgeRequest request)
+        {
+            return new BridgeReply { version = request.version, id = request.id, bridgeVersion = BridgeVersion };
+        }
+
         /// <summary>Tells the caller a command failed inside the game instead of leaving it to time out.</summary>
         private void WriteErrorReply(BridgeRequest request, Exception error)
         {
             try
             {
-                var reply = new BridgeReply
-                {
-                    version = ProtocolVersion,
-                    id = request.id,
-                    bridgeVersion = BridgeVersion,
-                    ok = false,
-                    message = "The game hit an error while handling '" + request.command + "' (" + error.GetType().Name + ": " +
-                        error.Message + "). It may have partly happened; read the live shop before trying again.",
-                };
+                var reply = NewReply(request);
+                reply.actionMayHaveRun = request.version == ActionProtocolVersion;
+                reply.message = "The game hit an error while handling '" + request.command + "' (" + error.GetType().Name + ": " +
+                    error.Message + "). It may have partly happened; read the live shop before trying again.";
                 ModHelper.WriteModDataFileText(ModId, "response-" + request.id + ".json", JsonUtility.ToJson(reply));
             }
             catch (Exception secondError)
@@ -336,7 +374,8 @@ namespace ProbablyStolenMcpBridge
             var menu = MainMenuUIController.Instance;
             bool atMainMenu = menu != null && menu.isActiveAndEnabled;
             PlayerStore store = !atMainMenu && EmporiumEntry.Instance != null && PlayerStore.IsInstanceExist() ? PlayerStore.Instance : null;
-            var reply = new BridgeReply { version = ProtocolVersion, id = request.id, bridgeVersion = BridgeVersion, atMainMenu = atMainMenu };
+            var reply = NewReply(request);
+            reply.atMainMenu = atMainMenu;
             // A session belongs to one PlayerStore. The main menu ends it, and a different store
             // (a game started or loaded from the game's own menus, or a brand-new game, which does
             // not raise OnGameLoadedLate) starts a fresh one.
@@ -777,6 +816,7 @@ namespace ProbablyStolenMcpBridge
         public int version;
         public string id;
         public long expiresAtMs;
+        public string bridgeInstance;
         public string command;
         public string shopSession;
         public string customerToken;
@@ -826,6 +866,8 @@ namespace ProbablyStolenMcpBridge
     {
         public int version;
         public int bridgeVersion;
+        public string bridgeInstance;
+        public bool actionMayHaveRun;
         public string id;
         public bool ok;
         public string message;

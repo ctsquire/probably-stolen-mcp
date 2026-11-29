@@ -3,8 +3,8 @@
   <ID>probably_stolen_mcp_bridge</ID>
   <Name>Probably Stolen MCP Bridge</Name>
   <Author>probably-stolen-mcp</Author>
-  <ModVersion>0.20.0</ModVersion>
-  <Description>Lets a local MCP server play the game through the game's own methods: read the shop, serve, trade and bargain with customers, manage inventory, run after-hours outings, handle dialogue, the phone, rent and the buyout, and start or load games from the main menu. Bridge version 20.</Description>
+  <ModVersion>0.21.0</ModVersion>
+  <Description>Lets a local MCP server play the game through the game's own methods: read the shop, serve, trade and bargain with customers, manage inventory, run after-hours outings, handle dialogue, the phone, rent and the buyout, and start or load games from the main menu. Bridge version 21.</Description>
   <GameVersions>
     <Version>1.0.0</Version>
   </GameVersions>

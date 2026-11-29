@@ -4,6 +4,35 @@ A local companion for [Probably Stolen â€“ Cyberpunk Shopkeeper Sim](https:
 
 > This is an unofficial fan project. It is not affiliated with, endorsed by, or supported by Questing Goose Studio. You need your own legitimate copy of Probably Stolen to use the live tools, and the bridge mod is built locally against your installed game.
 
+## Windows quick start
+
+1. Install Git, Node.js 22.18 or newer, and [Codex CLI](https://learn.chatgpt.com/docs/extend/mcp?surface=cli). In Steam, open the game's **Properties → Installed Files → Browse** to find the folder containing `Probably Stolen.exe`. Close the game before installing the bridge.
+2. Run these commands in PowerShell. For Claude Desktop or another client, follow the corresponding [client setup](#connect-to-claude-desktop) after installing the bridge.
+
+   ```powershell
+   git clone https://github.com/ctsquire/probably-stolen-mcp.git
+   cd probably-stolen-mcp
+   npm.cmd ci
+   $gameDir = (Resolve-Path -LiteralPath (Read-Host 'Folder containing Probably Stolen.exe')).Path
+   .\game-bridge\build.ps1 -GameDirectory $gameDir -Install
+   $serverPath = (Resolve-Path -LiteralPath 'dist\main.js').Path
+   $nodePath = (Get-Command node.exe).Source
+   codex mcp add probably-stolen --env "PROBABLY_STOLEN_GAME_DIR=$gameDir" -- $nodePath $serverPath
+   ```
+
+3. Launch the game. Under **Mods**, enable **Probably Stolen MCP Bridge**, then restart the game through Steam. This uses the game's [mod activation flow](https://github.com/dragonpan2/probably-stolen-modding#run-the-game-and-activate-the-mod). The bridge was tested with Windows build `0.46D`.
+4. Start a new Codex chat and ask it to call `get_live_shop`. At the game's main menu, expect `ok: true`, `bridgeVersion: 21` or higher, and `atMainMenu: true`. After loading a shop, expect the day, credits, and a `shopSession`.
+
+| If you see | What to check |
+| --- | --- |
+| The client can't start the MCP | Run `node --version` and check that `dist\main.js` exists. If the tool is missing, check `codex mcp list` and start a new chat. |
+| The game install is unrecognized | Run `get_install_info` and set `PROBABLY_STOLEN_GAME_DIR` to the folder containing `Probably Stolen.exe`. |
+| The bridge did not start or respond | With the game running, check that the mod is enabled under **Mods** and restart after enabling it. If you set `PROBABLY_STOLEN_BRIDGE_DIR`, point it to the bridge's own folder under `ModData`. |
+| The bridge version is too old | Close the game, rerun the build with `-Install`, and restart. Update the TypeScript server and bridge together. |
+| The game did not confirm an action | Call `get_live_shop` and inspect the result before deciding whether to retry. The server requires that refresh before sending another gameplay command. |
+
+## Tools
+
 | Tool | What it does |
 | --- | --- |
 | `search_wiki` | Finds items, characters, mechanics, and guides on the [Probably Stolen Wiki](https://probablystolen.wiki.gg/). |
@@ -65,13 +94,9 @@ Wiki tools need internet access and may describe a different game build. Achieve
 
 Achievements come from the schema Steam caches at `<Steam>\appcache\stats\UserGameStatsSchema_4348910.bin`. Steam downloads it the first time you launch the game through Steam. The server finds Steam through the registry and the usual install folders; set `STEAM_DIR` if yours is elsewhere. If the schema is missing, it falls back to a `steam_settings\achievements.json` file in the game folder when one exists.
 
-This server needs bridge version 20 or newer. `get_live_shop` reports the running version, and every live tool refuses an older bridge with instructions to update it.
+## Use live controls
 
-## Enable live controls
-
-1. Close the game and build the bridge against your installed game with `.\game-bridge\build.ps1 -GameDirectory $gameDir -Install` (see [Develop](#develop)). This compiles `game-bridge\bin\ProbablyStolenMcpBridge.dll` and copies it with `manifest.xml` into `Mods\ProbablyStolenMcpBridge` under the game install. It was tested with the Windows build that reports version `0.46D`.
-2. In the game, open **Mods** and enable **Probably Stolen MCP Bridge**, then restart the game. This uses the normal [mod activation flow](https://github.com/dragonpan2/probably-stolen-modding#run-the-game-and-activate-the-mod).
-3. Load a shop and start a new Codex chat so it picks up the new MCP tools. Ask it to read the live shop. To try an action, ask it to call the next customer when the counter is ready.
+The server requires bridge version 21 or newer. It checks the running bridge before each gameplay command and binds the command to that instance to cover restarts between the check and execution. To try an action, load a shop and ask the MCP to call the next customer when the counter is ready.
 
 You can turn off live controls from the game's **Mods** menu. The bridge operates inside the game and uses its own mod data folder for short-lived requests and replies.
 
@@ -156,23 +181,9 @@ Use `phone_action` to list answering contacts and dial a number. After calling J
 
 When a run ends, `get_live_shop` sets `runEnded` with the gameâ€™s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `continue_playing` to keep going or `return_to_main_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.
 
-## Connect to Codex
-
-Install Node.js 22.18 or newer and run these commands in PowerShell from the cloned repository. `npm install` also compiles the TypeScript sources into `dist`. Provide the folder containing `Probably Stolen.exe`, then start a new Codex session after registration. [Codex MCP documentation](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
-
-```powershell
-npm install
-$gameDir = (Resolve-Path -LiteralPath (Read-Host 'Probably Stolen install directory')).Path
-$serverPath = (Resolve-Path -LiteralPath 'dist\main.js').Path
-$nodePath = (Get-Command node.exe).Source
-codex mcp add probably-stolen --env "PROBABLY_STOLEN_GAME_DIR=$gameDir" -- $nodePath $serverPath
-```
-
-Try asking â€œUse the Probably Stolen MCP to find where I can buy a Water Purifierâ€ or â€œShow me the achievements in my install.â€
-
 ## Connect to Claude Desktop
 
-Run `npm install` as above, then add the server to `claude_desktop_config.json` (**Settings â†’ Developer â†’ Edit Config** in Claude Desktop) and restart Claude. Use your own paths; backslashes must be doubled in JSON.
+Run `npm.cmd ci` from the cloned repository, then add the server to `claude_desktop_config.json` (**Settings â†’ Developer â†’ Edit Config** in Claude Desktop) and restart Claude. Use your own paths; backslashes must be doubled in JSON.
 
 ```json
 {
@@ -188,7 +199,7 @@ Run `npm install` as above, then add the server to `claude_desktop_config.json` 
 
 ## Use another client or move the server
 
-On a fresh copy, install Node.js 22.18 or newer and run `npm install` from the project folder. Configure your client to launch `node` with the absolute path to `dist/main.js` as its sole argument. Set `PROBABLY_STOLEN_GAME_DIR` in the server environment to the folder containing `Probably Stolen.exe`. Leave it unset if you only need the wiki and achievements. Set `STEAM_DIR` if Steam is not in its usual folder.
+On a fresh copy, install Node.js 22.18 or newer and run `npm ci` from the project folder. Configure your client to launch `node` with the absolute path to `dist/main.js` as its sole argument. Set `PROBABLY_STOLEN_GAME_DIR` in the server environment to the folder containing `Probably Stolen.exe`. Leave it unset if you only need the wiki and achievements. Set `STEAM_DIR` if Steam is not in its usual folder.
 
 The server finds the bridge's request folder under `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\ModData`. Set `PROBABLY_STOLEN_BRIDGE_DIR` to use a different folder, for example when the game runs under Proton.
 
@@ -220,6 +231,17 @@ Build the game mod on Windows from your installed game assemblies. Run the follo
 ```
 
 Change dependencies in `package.json`, then run **Update lockfile** from the repository's Actions tab to refresh `package-lock.json`.
+
+### Run the live trade smoke test
+
+With the current bridge installed and the Windows game at its main menu, run this from the repository root:
+
+```powershell
+npm.cmd run build
+node test/live-trade.ts
+```
+
+The script launches the compiled MCP over stdio and starts a fresh Generalist run. It looks for an affordable item over the first five days and saves only to its new slot if it needs to advance the day. It checks the exact change in credits and owned inventory, and confirms that both a stale quote and a departed customer's token are refused. It returns to the main menu on success. If the script stops early, return to the main menu before trying again.
 
 ## License
 

@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createBridgeClient, maxTimeoutMs } from '../src/bridge-client.ts';
-import { minimumBridgeVersion } from '../src/version.ts';
-import { makeBridgeDirectory, startFakeGame } from './helpers/fake-game.ts';
+import { actionProtocolVersion, minimumBridgeVersion, readProtocolVersion } from '../src/version.ts';
+import { fakeBridgeInstance, makeBridgeDirectory, startFakeGame } from './helpers/fake-game.ts';
 
 describe('bridge client', () => {
   it('writes a versioned request and returns the reply without protocol fields', async () => {
@@ -15,9 +15,12 @@ describe('bridge client', () => {
       const reply = await client.send('move_item', { itemId: 4, destinationId: 9 });
 
       assert.deepEqual(reply, { ok: true, message: 'ran move_item', day: 3, bridgeVersion: minimumBridgeVersion });
-      const [request] = game.requests;
+      const [preflight, request] = game.requests;
+      assert.equal(preflight?.version, readProtocolVersion);
+      assert.equal(preflight.command, 'bridge_info');
       assert.ok(request);
-      assert.equal(request.version, 1);
+      assert.equal(request.version, actionProtocolVersion);
+      assert.equal(request.bridgeInstance, fakeBridgeInstance);
       assert.equal(request.command, 'move_item');
       assert.equal(request.itemId, 4);
       assert.equal(request.destinationId, 9);
@@ -33,11 +36,12 @@ describe('bridge client', () => {
     const game = await startFakeGame();
     try {
       const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
-      await client.send('status', { command: 'quit_game', version: 99 });
+      await client.send('status', { command: 'quit_game', version: 99, bridgeInstance: 'wrong' });
       const [request] = game.requests;
       assert.ok(request);
       assert.equal(request.command, 'status');
-      assert.equal(request.version, 1);
+      assert.equal(request.version, readProtocolVersion);
+      assert.equal(request.bridgeInstance, undefined);
     } finally {
       await game.stop();
     }
@@ -50,7 +54,7 @@ describe('bridge client', () => {
       const replies = await Promise.all(['status', 'inventory', 'call_next'].map(command => client.send(command, {})));
 
       assert.deepEqual(replies.map(reply => reply.command), ['status', 'inventory', 'call_next']);
-      assert.deepEqual(game.requests.map(request => request.command), ['status', 'inventory', 'call_next']);
+      assert.deepEqual(game.requests.map(request => request.command), ['status', 'inventory', 'bridge_info', 'call_next']);
     } finally {
       await game.stop();
     }
@@ -88,12 +92,54 @@ describe('bridge client', () => {
   });
 
   it('distinguishes an unresponsive bridge from an unconfirmed action', async () => {
-    const game = await startFakeGame(() => undefined);
+    const game = await startFakeGame(request => request.command === 'bridge_info' ? { ok: true } : undefined);
     try {
       const client = createBridgeClient({ directory: game.directory, pollMs: 5, timeoutMs: 80 });
       await assert.rejects(client.send('status', {}), /bridge did not respond/);
       await assert.rejects(client.send('sleep', {}), /did not confirm the action/);
       assert.deepEqual(await readdir(game.directory), []);
+    } finally {
+      await game.stop();
+    }
+  });
+
+  it('requires a fresh shop read after an unconfirmed action and never resends it automatically', async () => {
+    const game = await startFakeGame(request => request.command === 'sleep' ? undefined : { ok: true });
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5, timeoutMs: 150 });
+      await assert.rejects(client.send('sleep', {}), /get_live_shop/);
+      await client.send('inventory', {});
+      await assert.rejects(client.send('call_next', {}), /get_live_shop/);
+      await client.send('status', {});
+      await client.send('call_next', {});
+      assert.deepEqual(game.requests.map(request => request.command), [
+        'bridge_info', 'sleep', 'inventory', 'status', 'bridge_info', 'call_next',
+      ]);
+    } finally {
+      await game.stop();
+    }
+  });
+
+  it('never publishes a gameplay command when the compatibility check finds an older bridge', async () => {
+    let bridgeVersion = minimumBridgeVersion;
+    const game = await startFakeGame(() => ({ ok: true, bridgeVersion }));
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+      await client.send('call_next', {});
+      bridgeVersion--;
+      await assert.rejects(client.send('sleep', {}), /older bridge|needs bridge version/);
+      assert.deepEqual(game.requests.map(request => request.command), ['bridge_info', 'call_next', 'bridge_info']);
+    } finally {
+      await game.stop();
+    }
+  });
+
+  it('does not publish a gameplay command until the bridge supplies a valid instance ID', async () => {
+    const game = await startFakeGame(() => ({ ok: true, bridgeInstance: 'invalid' }));
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+      await assert.rejects(client.send('sleep', {}), /did not confirm compatibility/);
+      assert.deepEqual(game.requests.map(request => request.command), ['bridge_info']);
     } finally {
       await game.stop();
     }
@@ -182,12 +228,15 @@ describe('bridge client', () => {
   });
 
   it('passes on an error reported by the game instead of timing out', async () => {
-    const game = await startFakeGame(() => ({ ok: false, message: "The game hit an error while handling 'sleep' (NullReferenceException: x)." }));
+    const game = await startFakeGame(request => request.command === 'sleep'
+      ? { ok: false, actionMayHaveRun: true, message: "The game hit an error while handling 'sleep' (NullReferenceException: x)." }
+      : { ok: true });
     try {
       const client = createBridgeClient({ directory: game.directory, pollMs: 5, timeoutMs: 2_000 });
       const reply = await client.send('sleep', {});
       assert.equal(reply.ok, false);
       assert.match(String(reply.message), /NullReferenceException/);
+      await assert.rejects(client.send('sleep', {}), /get_live_shop/);
     } finally {
       await game.stop();
     }
