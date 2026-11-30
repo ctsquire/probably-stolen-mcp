@@ -106,7 +106,7 @@ namespace ProbablyStolenMcpBridge
         private static bool PriceConfirmed(DialogueChoiceRow choice, BridgeRequest request, BridgeReply reply)
         {
             if (choice.priceEffect == "unknown")
-            { reply.message = "That response moves credits, but the amount could not be read. Read the dialogue again."; return false; }
+            { reply.message = "The bridge could not verify the credit effect of that response. Choose it in the game after reading the dialogue."; return false; }
             if (choice.priceEffect != "pay" && choice.priceEffect != "receive")
             {
                 if (request.expectedPrice > 0)
@@ -269,7 +269,7 @@ namespace ProbablyStolenMcpBridge
                 case "<OnCustomerReported>b__0": return ReportReward(target);
                 case "<OnCustomerReported>b__1": return store.playerCash >= 100 ? Pay(50) : None();
                 case "<BuildNextWeekChain>g__PayOut|0": return Receive(CartelStipend());
-                default: return None();
+                default: return Unreadable();
             }
         }
 

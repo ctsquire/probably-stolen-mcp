@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ProbablyStolenMcpBridge
@@ -6,8 +7,74 @@ namespace ProbablyStolenMcpBridge
     /// Multi-item trades through the negotiation panel's Sell All and Buy All buttons, plus the
     /// customer's remaining budget and the game's reason for refusing an item on the scale.
     /// </summary>
-    internal static class TradeBridge
+    internal sealed class TradeBridge
     {
+        private Quote negotiated, bulkBuy, bulkSell, wholesale;
+
+        internal void Reset() { negotiated = bulkBuy = bulkSell = wholesale = null; }
+
+        internal void FillQuotes(BridgeReply reply, PlayerStore store)
+        {
+            var counter = EmporiumEntry.Instance;
+            var item = store.currentNegociatedItem;
+            reply.negotiatedTradeToken = UpdateQuote(ref negotiated, reply,
+                reply.canBuy ? "buy" : "sell", (reply.canBuy || reply.canSell) && item != null ? new[] { item } : null);
+            reply.buyAllTradeToken = UpdateQuote(ref bulkBuy, reply, "buy_all", reply.canBuyAll ? BuyAllItems() : null);
+            reply.sellAllTradeToken = UpdateQuote(ref bulkSell, reply, "sell_all", reply.canSellAll ? counter.GetBackInvItems() : null);
+            reply.wholesaleTradeToken = UpdateQuote(ref wholesale, reply, "wholesale",
+                reply.canAcceptWholesale ? counter.GetAllNonOwnedItem() : null);
+        }
+
+        internal static bool CheckQuote(BridgeRequest request, BridgeReply reply, string token)
+        {
+            if (!string.IsNullOrEmpty(token) && request.tradeToken == token) return true;
+            reply.message = "The trade quote changed or is missing. Read the live shop again.";
+            return false;
+        }
+
+        private static string UpdateQuote(ref Quote previous, BridgeReply reply, string action, IEnumerable<GameItem> items)
+        {
+            if (items == null) { previous = null; return ""; }
+            var current = new Quote(reply.customerToken, action, items);
+            if (previous == null || !previous.Matches(current))
+            {
+                current.Token = Guid.NewGuid().ToString("N");
+                previous = current;
+            }
+            return previous.Token;
+        }
+
+        private sealed class Quote
+        {
+            internal string Token;
+            private readonly string customer, action;
+            private readonly List<GameItem> items = new List<GameItem>();
+            private readonly List<int> quantities = new List<int>();
+            private readonly List<long> prices = new List<long>();
+
+            internal Quote(string customer, string action, IEnumerable<GameItem> source)
+            {
+                this.customer = customer;
+                this.action = action;
+                foreach (var item in source)
+                {
+                    if (item == null) continue;
+                    items.Add(item);
+                    quantities.Add(item.unitCount);
+                    prices.Add(item.GetNegociatedValue());
+                }
+            }
+
+            internal bool Matches(Quote current)
+            {
+                if (customer != current.customer || action != current.action || items.Count != current.items.Count) return false;
+                for (int i = 0; i < items.Count; i++)
+                    if (!ReferenceEquals(items[i], current.items[i]) || quantities[i] != current.quantities[i] || prices[i] != current.prices[i])
+                        return false;
+                return true;
+            }
+        }
+
         internal static void FillStatus(BridgeReply reply, PlayerStore store, StoreClient customer, bool counterReady)
         {
             reply.customerBudget = -1;
@@ -90,6 +157,7 @@ namespace ProbablyStolenMcpBridge
             }
             if (request.expectedPrice != reply.sellAllValue)
             { reply.message = "The total changed. Read the live shop again."; return false; }
+            if (!CheckQuote(request, reply, reply.sellAllTradeToken)) return false;
             NegociationUIManager.Instance.OnSellAllClick();
             reply.message = "Requested selling everything the customer wants from the scale.";
             return true;
@@ -97,7 +165,7 @@ namespace ProbablyStolenMcpBridge
 
         /// <summary>
         /// Checks the whole purchase first (customer, price, cash, the one-item rule), and only then
-        /// moves every offered item onto the scale and presses Buy All. A refusal changes nothing.
+        /// moves the items onto the scale and reports any partial moves before returning.
         /// </summary>
         internal static bool BuyAll(BridgeRequest request, BridgeReply reply, PlayerStore store, string customerToken)
         {
@@ -111,18 +179,24 @@ namespace ProbablyStolenMcpBridge
             if (!reply.canBuyAll) { reply.message = reply.buyAllBlockReason; return false; }
             if (request.expectedPrice != reply.buyAllValue)
             { reply.message = "Everything on offer costs " + reply.buyAllValue + ", not " + request.expectedPrice + ". Read the live shop again."; return false; }
+            if (!CheckQuote(request, reply, reply.buyAllTradeToken)) return false;
 
             var scale = entry.backInvinvElement;
-            foreach (var item in BuyAllItems())
+            var offered = BuyAllItems();
+            var moved = new List<string>();
+            foreach (var item in offered)
             {
                 if (ReferenceEquals(item.parentInventory, scale)) continue;
+                string name = item.GetDisplayName(true);
+                int quantity = item.unitCount;
                 var slot = scale.TryFindOneValidInventorySlot(item);
-                if (scale.IsInsertLocked() || slot == null || slot.targetItem != null || !ReferenceEquals(slot.inventory, scale) ||
-                    slot.numTransfer < item.unitCount || slot.TryAcceptOnce(item.unitCount) != item.unitCount)
+                int transferred = scale.IsInsertLocked() || slot == null || slot.targetItem != null || !ReferenceEquals(slot.inventory, scale) ||
+                    slot.numTransfer < quantity ? 0 : slot.TryAcceptOnce(quantity);
+                if (transferred > 0) moved.Add(N(transferred) + " × " + name);
+                if (transferred != quantity)
                 {
-                    reply.actionMayHaveRun = true;
-                    reply.message = "The scale has no room for " + item.GetDisplayName(true) +
-                        ". Some offered items may already be on the scale; read the live shop before trying again.";
+                    reply.actionMayHaveRun = moved.Count > 0;
+                    reply.message = "Could not move all of " + name + " onto the scale." + MovedMessage(moved);
                     return false;
                 }
             }
@@ -131,17 +205,33 @@ namespace ProbablyStolenMcpBridge
             foreach (var item in entry.GetBackInvItems())
                 if (item != null && !GeneralHelper.IsItemOwned(item)) { total += (int)item.GetNegociatedValue(); count++; }
             reply.buyAllTotal = total;
-            if (total != request.expectedPrice || total > store.playerCash)
+            if (count != offered.Count || !offered.TrueForAll(item => ReferenceEquals(item.parentInventory, scale) && !GeneralHelper.IsItemOwned(item)) ||
+                total != request.expectedPrice || total > store.playerCash)
             {
-                reply.actionMayHaveRun = true;
-                reply.message = "On the scale the offer costs " + total + " instead of " + request.expectedPrice +
-                    ", so nothing was bought. The items are now on the scale; read the live shop again.";
+                reply.actionMayHaveRun = moved.Count > 0;
+                reply.message = "The items or total on the scale changed. The purchase was not submitted." + MovedMessage(moved);
                 return false;
             }
             int before = store.playerCash;
             ui.OnBuyAllClick();
-            reply.message = "Bought " + count + " item(s) for " + (before - store.playerCash) + " credits.";
+            int owned = offered.FindAll(item => item != null && GeneralHelper.IsItemOwned(item)).Count;
+            long spent = (long)before - store.playerCash;
+            if (owned != count || spent != total)
+            {
+                reply.actionMayHaveRun = true;
+                reply.message = "Purchase unconfirmed. " + N(owned) + " of " + N(count) + " offered stacks are owned and " +
+                    N(spent) + " credits were spent. Read the live shop and inventory before retrying." + MovedMessage(moved);
+                return false;
+            }
+            reply.message = "Bought " + N(owned) + " stack(s) for " + N(spent) + " credits.";
             return true;
         }
+
+        private static string MovedMessage(List<string> moved)
+        {
+            return moved.Count == 0 ? "" : " Moved to the scale: " + string.Join(", ", moved.ToArray()) + ".";
+        }
+
+        private static string N(long value) { return value.ToString(System.Globalization.CultureInfo.InvariantCulture); }
     }
 }

@@ -264,7 +264,7 @@ export const gameTools: GameTool[] = [
       itemId: z.string().trim().min(1).max(80).optional(),
       expectedPrice: price.optional(),
     },
-    annotations: action,
+    annotations: destructive,
     plan: ({ action: step, itemId, expectedPrice, shopSession }) => {
       const extras = [itemId, expectedPrice].filter(value => value !== undefined).length;
       if (extras !== (step === 'buy' ? 2 : 0)) {
@@ -301,10 +301,11 @@ export const gameTools: GameTool[] = [
     name: 'complete_trade',
     title: 'Complete a deal with the current customer at the quoted price',
     description: 'Pay or receive the exact price get_live_shop quotes, with the current customerToken. Refresh afterwards. Actions: ' +
-      'buy or sell the negotiated item (canBuy or canSell; pass negotiatedPrice). ' +
-      'sell_all: sell everything on the Back counter (the scale) that the customer will buy (canSellAll; pass sellAllValue; customerBudget limits it, notBuyingReason explains a refused item). ' +
-      'buy_all: buy every item a seller offers together (canBuyAll; pass buyAllValue; buyAllBlockReason explains a refusal, and nothing moves when refused). ' +
-      'wholesale: buy a seller\'s whole offer at their wholesale discount (canAcceptWholesale; pass wholesalePrice). ' +
+      'buy or sell the negotiated item (canBuy or canSell; pass negotiatedPrice and negotiatedTradeToken). ' +
+      'sell_all: sell everything on the scale that the customer will buy (canSellAll; pass sellAllValue and sellAllTradeToken). ' +
+      'buy_all: buy every offered item (canBuyAll; pass buyAllValue and buyAllTradeToken). On a partial move, the reply lists what moved onto the scale. ' +
+      'wholesale: buy the whole offer at the wholesale discount (canAcceptWholesale; pass wholesalePrice and wholesaleTradeToken). ' +
+      'Pass the matching quote token as tradeToken and the price as expectedPrice. ' +
       'information: pay an information dealer (canBuyInformation; pass infoPrice), then advance the dialogue to hear it. ' +
       'Only call this tool when the user requests gameplay.',
     inputSchema: {
@@ -312,9 +313,13 @@ export const gameTools: GameTool[] = [
       customerToken: token,
       action: z.enum(['buy', 'sell', 'buy_all', 'sell_all', 'wholesale', 'information']),
       expectedPrice: price,
+      tradeToken: token.optional(),
     },
-    annotations: action,
+    annotations: destructive,
     plan: ({ action: deal, ...args }) => {
+      if (deal !== 'information' && args.tradeToken === undefined) {
+        return { error: 'Pass tradeToken from the matching quote in get_live_shop.' };
+      }
       const commands = {
         buy: 'buy_negotiated', sell: 'sell_negotiated', buy_all: 'buy_all', sell_all: 'sell_all',
         wholesale: 'accept_wholesale', information: 'buy_information',
@@ -518,7 +523,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'dialogue_action',
     title: 'Advance a line or select a displayed response',
-    description: 'Read the current line, speaker, dialogueToken, and dialogueChoices in get_live_shop. Advance one step or select an enabled choice by choiceId. A choice with priceEffect pay or receive moves that many credits: pass its price as expectedPrice. A positive expectedPrice is refused when that choice currently moves no credits. Refresh after every action because the conversation can advance on its own.',
+    description: 'Read the current line, speaker, dialogueToken, and dialogueChoices in get_live_shop. Advance one step or select an enabled choice by choiceId. A choice with priceEffect pay or receive moves that many credits: pass its price as expectedPrice. Use the game UI for choices with priceEffect unknown. A positive expectedPrice is refused when that choice moves no credits. Refresh after every action because the conversation can advance on its own.',
     inputSchema: { shopSession: token, dialogueToken: token, action: z.enum(['advance', 'choose']), choiceId: rowId.optional(), expectedPrice: price.optional() },
     annotations: destructive,
     plan: ({ action: step, choiceId, expectedPrice, ...args }) => {
@@ -564,7 +569,7 @@ export const gameTools: GameTool[] = [
       upgradeId: z.string().trim().min(1).max(160).optional(),
       expectedPrice: price.optional(),
     },
-    annotations: action,
+    annotations: destructive,
     plan: ({ action: step, upgradeId, expectedPrice, shopSession }) => {
       const extras = [upgradeId, expectedPrice].filter(value => value !== undefined).length;
       if (extras !== (step === 'buy' ? 2 : 0)) {

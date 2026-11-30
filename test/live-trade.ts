@@ -25,6 +25,7 @@ const shopSchema = replySchema.extend({
   credits: z.number().optional(),
   negotiatedItem: z.string().optional(),
   negotiatedPrice: z.number().optional(),
+  negotiatedTradeToken: z.string().optional(),
   customerOffers: z.array(z.object({
     offerId: z.number(), canSelect: z.boolean().optional(), selected: z.boolean().optional(),
     price: z.number(), quantity: z.number(), name: z.string(),
@@ -157,7 +158,8 @@ try {
   const { negotiatedPrice: price, credits } = quote;
   assert.ok(price !== undefined && price > 0 && credits !== undefined);
   const before = await inventoryQuantity(offer.name);
-  const trade = { shopSession, customerToken, action: 'buy', expectedPrice: price };
+  const tradeToken = z.string().parse(quote.negotiatedTradeToken);
+  const trade = { shopSession, customerToken, tradeToken, action: 'buy', expectedPrice: price };
 
   const staleQuote = await call('complete_trade', { ...trade, expectedPrice: price - 1 }, false);
   assert.match(staleQuote.message ?? '', /customer, item, or price changed/i);

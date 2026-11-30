@@ -35,7 +35,7 @@ const playInstructions = 'Every morning, read get_shop_report, then close the ta
 
 const readOnlyInstructions = 'This server runs in read-only mode (PROBABLY_STOLEN_READ_ONLY): only tools that read the game are available, and nothing you do can change the save. ';
 
-const replyInstructions = 'Game replies omit false, zero, empty and absent fields: a missing flag means false, a missing number means 0, and a missing list means none. ' +
+const replyInstructions = 'Most game reply fields omit false, zero, empty and absent values: a missing flag means false, a missing number means 0, and a missing list means none. ' +
   'If a reply includes bridgeWarnings, tell the user: the game was updated in a way the bridge does not fully support.';
 
 export function instructionsFor(readOnly: boolean): string {

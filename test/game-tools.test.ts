@@ -6,6 +6,7 @@ import { gameTools, type GameTool } from '../src/game-tools.ts';
 
 const shopSession = 'a'.repeat(32);
 const customerToken = 'b'.repeat(32);
+const tradeToken = 'a'.repeat(32);
 const inventorySnapshot = 'c'.repeat(32);
 const dialogueToken = 'd'.repeat(32);
 const offerToken = 'e'.repeat(32);
@@ -42,14 +43,14 @@ const cases: Case[] = [
   ['dismiss_current_customer', customer, 'dismiss'],
   ['shop_day_action', { shopSession, action: 'close_report' }, 'close_report', { shopSession }],
   ['end_day', { shopSession }, 'sleep'],
-  ['complete_trade', { ...customer, action: 'sell', expectedPrice: 42 }, 'sell_negotiated', { ...customer, expectedPrice: 42 }],
-  ['complete_trade', { ...customer, action: 'buy', expectedPrice: 7 }, 'buy_negotiated', { ...customer, expectedPrice: 7 }],
-  ['complete_trade', { ...customer, action: 'sell_all', expectedPrice: 64 }, 'sell_all', { ...customer, expectedPrice: 64 }],
-  ['complete_trade', { ...customer, action: 'buy_all', expectedPrice: 200 }, 'buy_all', { ...customer, expectedPrice: 200 }],
+  ['complete_trade', { ...customer, action: 'sell', expectedPrice: 42, tradeToken }, 'sell_negotiated', { ...customer, expectedPrice: 42, tradeToken }],
+  ['complete_trade', { ...customer, action: 'buy', expectedPrice: 7, tradeToken }, 'buy_negotiated', { ...customer, expectedPrice: 7, tradeToken }],
+  ['complete_trade', { ...customer, action: 'sell_all', expectedPrice: 64, tradeToken }, 'sell_all', { ...customer, expectedPrice: 64, tradeToken }],
+  ['complete_trade', { ...customer, action: 'buy_all', expectedPrice: 200, tradeToken }, 'buy_all', { ...customer, expectedPrice: 200, tradeToken }],
   ['select_customer_offer',{ ...customer, offerToken, offerId: 2 }, 'select_customer_offer'],
   ['bargain', { ...customer, type: 'markup', percent: 25 }, 'bargain', { ...customer, bargainType: 'markup', bargainPercent: 25 }],
   ['bargain', { ...customer, type: 'blackmail' }, 'bargain', { ...customer, bargainType: 'blackmail' }],
-  ['complete_trade', { ...customer, action: 'wholesale', expectedPrice: 340 }, 'accept_wholesale', { ...customer, expectedPrice: 340 }],
+  ['complete_trade', { ...customer, action: 'wholesale', expectedPrice: 340, tradeToken }, 'accept_wholesale', { ...customer, expectedPrice: 340, tradeToken }],
   ['barter_action', { ...customer, action: 'next' }, 'next_barter_set', customer],
   ['barter_action', { ...customer, action: 'previous' }, 'previous_barter_set', customer],
   ['barter_action', { ...customer, action: 'accept', barterToken }, 'accept_barter', { ...customer, barterToken }],
@@ -199,7 +200,7 @@ describe('game tools', () => {
     assert.equal(tool('list_save_slots').annotations.readOnlyHint, true);
     assert.equal(tool('get_new_game_options').annotations.readOnlyHint, true);
     assert.throws(() => tool('shop_day_action').plan({ shopSession, action: 'sleep' }));
-    for (const name of ['end_day', 'quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket', 'bargain', 'buy_property']) {
+    for (const name of ['end_day', 'quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket', 'bargain', 'buy_property', 'complete_trade', 'commissary_action', 'wild_network_action']) {
       assert.equal(tool(name).annotations.destructiveHint, true, name);
     }
   });

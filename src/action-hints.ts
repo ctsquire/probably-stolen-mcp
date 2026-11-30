@@ -59,15 +59,15 @@ export function actionHints(tool: string, shop: BridgeReply): ActionHint[] {
     }
     if (shop.canAdvanceDialogue === true) {
       hints.push({ tool: 'dialogue_action', action: 'advance', reason: 'Pass the current dialogueToken to advance the line.' });
-    } else if (rows(shop.dialogueChoices).some(choice => choice.enabled === true)) {
+    } else if (rows(shop.dialogueChoices).some(choice => choice.enabled === true && choice.priceEffect !== 'unknown')) {
       const movesCredits = rows(shop.dialogueChoices).some(choice => choice.enabled === true &&
         (choice.priceEffect === 'pay' || choice.priceEffect === 'receive'));
       hints.push({
         tool: 'dialogue_action',
         action: 'choose',
         reason: movesCredits
-          ? 'Use the current dialogueToken and an enabled choiceId. If that choice has a price, pass it as expectedPrice.'
-          : 'Use the current dialogueToken and an enabled choiceId that fits the request.',
+          ? 'Use the current dialogueToken and an enabled choiceId with a known credit effect. If that choice has a price, pass it as expectedPrice.'
+          : 'Use the current dialogueToken and an enabled choiceId with a known credit effect that fits the request.',
       });
     }
     return hints;
@@ -140,22 +140,22 @@ function tradeHints(shop: BridgeReply): ActionHint[] {
     hints.push({ tool: 'complete_trade', action: 'information', reason: 'Pay infoPrice to hear what the information dealer knows.' });
   }
   if (shop.canAcceptWholesale === true) {
-    hints.push({ tool: 'complete_trade', action: 'wholesale', reason: 'Buy the whole offer at wholesalePrice.' });
+    hints.push({ tool: 'complete_trade', action: 'wholesale', reason: 'Buy the whole offer using wholesalePrice and wholesaleTradeToken.' });
   }
   if (shop.canBuyAll === true) {
-    hints.push({ tool: 'complete_trade', action: 'buy_all', reason: 'Buy every offered item together; pass buyAllValue as expectedPrice.' });
+    hints.push({ tool: 'complete_trade', action: 'buy_all', reason: 'Buy every offered item together; pass buyAllValue and buyAllTradeToken.' });
   }
   if (shop.canSellAll === true) {
-    hints.push({ tool: 'complete_trade', action: 'sell_all', reason: 'Sell everything on the scale the customer wants; pass sellAllValue as expectedPrice.' });
+    hints.push({ tool: 'complete_trade', action: 'sell_all', reason: 'Sell everything on the scale the customer wants; pass sellAllValue and sellAllTradeToken.' });
   }
   if (shop.bargainAvailable === true && rows(shop.bargainOptions).some(option => option.canOffer === true)) {
     hints.push({ tool: 'bargain', reason: 'Compare successChance and leaveChance in bargainOptions before adjusting the price.' });
   }
   if (shop.canBuy === true) {
-    hints.push({ tool: 'complete_trade', action: 'buy', reason: 'Buy the negotiated item with the current customerToken and negotiatedPrice as expectedPrice.' });
+    hints.push({ tool: 'complete_trade', action: 'buy', reason: 'Buy the negotiated item with the current customerToken with negotiatedPrice and negotiatedTradeToken.' });
   }
   if (shop.canSell === true) {
-    hints.push({ tool: 'complete_trade', action: 'sell', reason: 'Sell the negotiated item with the current customerToken and negotiatedPrice as expectedPrice.' });
+    hints.push({ tool: 'complete_trade', action: 'sell', reason: 'Sell the negotiated item with the current customerToken with negotiatedPrice and negotiatedTradeToken.' });
   }
   return hints;
 }
