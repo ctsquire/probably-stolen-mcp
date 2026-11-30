@@ -39,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 26;
+        private const int BridgeVersion = 27;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -62,6 +62,7 @@ namespace ProbablyStolenMcpBridge
         private readonly SecurityBridge security = new SecurityBridge();
         private readonly DialogueBridge dialogue = new DialogueBridge();
         private readonly OfferBridge offers = new OfferBridge();
+        private readonly TradeBridge trades = new TradeBridge();
         private readonly MenuBridge mainMenu = new MenuBridge();
         /// <summary>Request files that could not be read or deleted, logged once each until the next cleanup.</summary>
         private readonly HashSet<string> unreadableRequests = new HashSet<string>();
@@ -105,6 +106,7 @@ namespace ProbablyStolenMcpBridge
             dialogue.Reset();
             DealBridge.Reset();
             offers.Reset();
+            trades.Reset();
         }
 
         private System.Collections.IEnumerator QuitAfterReply()
@@ -542,6 +544,7 @@ namespace ProbablyStolenMcpBridge
                     break;
 
                 case "accept_wholesale":
+                    if (!TradeBridge.CheckQuote(request, reply, reply.wholesaleTradeToken)) return reply;
                     if (!DealBridge.AcceptWholesale(request, reply, store, customerToken)) return reply;
                     inventory.Invalidate();
                     break;
@@ -683,6 +686,7 @@ namespace ProbablyStolenMcpBridge
                     if (!reply.hasCustomer || customerToken != request.customerToken || store.currentNegociatedItem == null ||
                         store.currentNegociatedItem.GetNegociatedValue() != request.expectedPrice)
                     { reply.message = "The customer, item, or price changed. Read the live shop again."; return reply; }
+                    if (!TradeBridge.CheckQuote(request, reply, reply.negotiatedTradeToken)) return reply;
                     if (request.command == "sell_negotiated")
                     {
                         if (!reply.canSell) { reply.message = "The game does not allow this sale."; return reply; }
@@ -854,6 +858,7 @@ namespace ProbablyStolenMcpBridge
             TradeBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
             PhoneBridge.FillStatus(reply, store);
             DealBridge.FillStatus(reply, store, blueprint, counterReady && !reply.outingInTransit);
+            trades.FillQuotes(reply, store);
             ItemKnowledgeBridge.FillStatus(reply, store, counterReady && !reply.outingInTransit);
             ShopToolsBridge.FillStatus(reply, store);
             CommissaryBridge.FillStatus(reply, store);
@@ -889,6 +894,7 @@ namespace ProbablyStolenMcpBridge
         public string shopSession;
         public string customerToken;
         public string barterToken;
+        public string tradeToken;
         public string query;
         public int limit;
         public int offset;
@@ -975,6 +981,10 @@ namespace ProbablyStolenMcpBridge
         public int customerBudget;
         public string notBuyingReason;
         public int sellAllValue;
+        public string negotiatedTradeToken;
+        public string sellAllTradeToken;
+        public string buyAllTradeToken;
+        public string wholesaleTradeToken;
         public bool canSellAll;
         public int buyAllTotal;
         public int buyAllValue;

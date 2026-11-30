@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { errorCode } from './errors.ts';
@@ -92,28 +92,62 @@ export async function installBridge({
   }
   if (await running()) throw new Error('Close Probably Stolen first: the game keeps the bridge DLL open while it runs.');
 
-  const modFolder = join(gameDirectory, 'Mods', modFolderName);
-  const installed = await installedBridgeVersion(modFolder);
-  if (!force && installed !== undefined && installed > bridgeVersion) {
-    throw new Error(`The game already has bridge version ${String(installed)}, newer than this package's ${String(bridgeVersion)}. ` +
-      'Run `npx -y probably-stolen-mcp@latest install`, or add --force to install the older bridge anyway.');
-  }
-
-  await mkdir(modFolder, { recursive: true });
-  // Copy every file beside its target first and only then rename them all, so a failed copy never
-  // touches the installed bridge and the DLL and manifest are replaced back to back.
-  const staged = bridgeFiles.map(file => ({
-    from: join(bundleDirectory, file), to: join(modFolder, file), temporary: join(modFolder, `${file}.tmp`),
-  }));
+  const mods = join(gameDirectory, 'Mods');
+  await mkdir(mods, { recursive: true });
+  const modFolder = join(mods, modFolderName);
+  const lockPath = join(gameDirectory, '.probably-stolen-mcp-install.lock');
+  const lock = await open(lockPath, 'wx').catch((error: unknown) => {
+    if (errorCode(error) !== 'EEXIST') throw error;
+    throw new Error(`Another bridge installation owns ${lockPath}. If that installer exited, remove its stale lock before retrying.`, { cause: error });
+  });
   try {
-    for (const { from, temporary } of staged) await copyFile(from, temporary);
-    for (const { temporary, to } of staged) await rename(temporary, to);
+    const installed = await installedBridgeVersion(modFolder);
+    if (!force && installed !== undefined && installed > bridgeVersion) {
+      throw new Error(`The game already has bridge version ${String(installed)}, newer than this package's ${String(bridgeVersion)}. ` +
+        'Run `npx -y probably-stolen-mcp@latest install`, or add --force to install the older bridge anyway.');
+    }
+    await replaceBridge(gameDirectory, modFolder, bundleDirectory, running);
+  } finally {
+    await lock.close();
+    await rm(lockPath, { force: true });
+  }
+  return { modFolder, bridgeVersion };
+}
+
+async function replaceBridge(gameDirectory: string, modFolder: string, bundleDirectory: string, running: () => Promise<boolean>): Promise<void> {
+  const staging = await mkdtemp(join(gameDirectory, '.probably-stolen-mcp-install-'));
+  const prepared = join(staging, 'new');
+  const backup = join(staging, 'previous');
+  const recovery = { keepBackup: false };
+  try {
+    const previouslyInstalled = await exists(modFolder);
+    if (previouslyInstalled) await cp(modFolder, prepared, { recursive: true, verbatimSymlinks: true });
+    else await mkdir(prepared);
+    for (const file of bridgeFiles) {
+      const target = join(prepared, file);
+      await rm(target, { force: true });
+      await copyFile(join(bundleDirectory, file), target);
+    }
+    if (await running()) throw new Error('Close Probably Stolen before installing the prepared bridge.');
+    if (previouslyInstalled) await rename(modFolder, backup);
+    try {
+      await rename(prepared, modFolder);
+    } catch (error) {
+      if (previouslyInstalled) {
+        try { await rename(backup, modFolder); }
+        catch (rollbackError) {
+          recovery.keepBackup = true;
+          throw new Error(`The previous bridge is intact at "${backup}". Restore that folder to "${modFolder}" before launching the game.`, { cause: rollbackError });
+        }
+      }
+      throw error;
+    }
   } catch (error) {
-    await Promise.allSettled(staged.map(({ temporary }) => rm(temporary, { force: true })));
     if (inUseErrors.has(errorCode(error) ?? '')) {
       throw new Error(`Could not replace the bridge in "${modFolder}" because a file there is in use. Close Probably Stolen and run install again.`, { cause: error });
     }
     throw error;
+  } finally {
+    if (!recovery.keepBackup) await rm(staging, { recursive: true, force: true }).catch(() => undefined);
   }
-  return { modFolder, bridgeVersion };
 }

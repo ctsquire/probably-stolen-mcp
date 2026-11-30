@@ -24,7 +24,7 @@ Every tool the server offers, and how the live game controls behave. MCP clients
 | `end_day` | Sleeps, pays the nightly services, and advances to the next morning. Sleeping overwrites the current save, so this tool is marked destructive. Never sleep in a save opened only for testing or inspection. |
 | `fit_gun_mod` | Fits an owned gun mod into the first free compatible slot of a gun, including a customer's gun left for a service order. |
 | `deliver_gun_order` | Hands over the gun for a custom gun order once every mandatory stat is met, at the quoted reward. |
-| `complete_trade` | Completes a deal at the quoted price, guarded by the customer token: buy or sell the negotiated item, sell everything on the scale (`sell_all`), buy a seller's whole offer (`buy_all` or `wholesale`), or pay an information dealer (`information`). |
+| `complete_trade` | Completes a deal with the current customer at the quoted price. Item trades also need the matching `tradeToken` from `get_live_shop`. Actions include buy or sell the negotiated item, sell everything on the scale (`sell_all`), buy a seller's whole offer (`buy_all` or `wholesale`), or pay an information dealer (`information`). |
 | `select_customer_offer` | Moves a seller’s offered item to the scale or selects an item already on the scale. |
 | `capture_screen` | Returns a screenshot of the running game as an image. |
 | `magnifier_action` | Enters, zooms, or leaves the magnifying-glass view of the current customer. |

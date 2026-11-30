@@ -26,6 +26,13 @@ describe('tool results', () => {
     });
   });
 
+  it('preserves save slot zero and explicit flags in save rows', () => {
+    const saveSlots = [{ slot: 0, credits: 0, fileExists: false }, { slot: 1, fileExists: true }];
+    const result = toolResult(compactReply({ ok: true, saveSlots }));
+    assert.deepEqual(result.structuredContent?.saveSlots, saveSlots);
+    assert.match(result.content[0]?.type === 'text' ? result.content[0].text : '', /"slot":0/);
+  });
+
   it('flags refused actions as errors', () => {
     assert.equal(toolResult({ ok: false, message: 'The shop is not ready to open.' }).isError, true);
     assert.equal(toolResult({ results: [] }).isError, undefined);

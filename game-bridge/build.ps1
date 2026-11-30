@@ -94,6 +94,19 @@ if ($Bundle) {
     # The DLL's own fingerprint, checked by the bundle test; CI also refuses a DLL change without a bridge source change.
     $dllHash = (Get-FileHash -LiteralPath (Join-Path $bundleFolder 'ProbablyStolenMcpBridge.dll') -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText((Join-Path $bundleFolder 'bridge-dll.sha256'), $dllHash)
+    $steamApps = Split-Path -Parent (Split-Path -Parent $game)
+    $appManifest = Join-Path $steamApps 'appmanifest_4348910.acf'
+    $steamBuild = if (Test-Path -LiteralPath $appManifest -PathType Leaf) {
+        [regex]::Match((Get-Content -LiteralPath $appManifest -Raw), '"buildid"\s+"(\d+)"').Groups[1].Value
+    }
+    $buildInfo = [ordered]@{
+        steamBuild = $steamBuild
+        compiler = (Get-Item -LiteralPath $compiler).VersionInfo.FileVersion
+        sourceSha256 = $sourceHash
+        dllSha256 = $dllHash
+        manifestSha256 = (Get-FileHash -LiteralPath $manifest).Hash.ToLowerInvariant()
+    }
+    [IO.File]::WriteAllText((Join-Path $bundleFolder 'build-info.json'), (($buildInfo | ConvertTo-Json) + "`n").Replace("`r`n", "`n"))
     Write-Host "Bundled bridge version $version into $bundleFolder. Commit the bridge folder with your change."
 }
 

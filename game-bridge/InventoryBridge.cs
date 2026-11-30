@@ -15,8 +15,9 @@ namespace ProbablyStolenMcpBridge
 
         internal void List(BridgeRequest request, BridgeReply reply)
         {
-            var inventory = Capture();
-            snapshot = inventory;
+            var current = Capture();
+            if (snapshot == null || !snapshot.Matches(current)) snapshot = current;
+            var inventory = snapshot;
             if (inventory.Grids.Count == 0)
             {
                 reply.message = "No supported inventories are available in the current location.";
@@ -336,7 +337,7 @@ namespace ProbablyStolenMcpBridge
         private static bool IsStillPresent(InventorySnapshot live, ItemEntry entry)
         {
             return live.Items.Exists(candidate => ReferenceEquals(candidate.Item, entry.Item) &&
-                ReferenceEquals(candidate.Container.Grid, entry.Container.Grid));
+                ReferenceEquals(candidate.Container.Grid, entry.Container.Grid) && candidate.Quantity == entry.Quantity);
         }
 
         internal void SelectBackpack(BridgeRequest request, BridgeReply reply, PlayerStore store)
@@ -345,7 +346,7 @@ namespace ProbablyStolenMcpBridge
             { reply.message = "Read the inventory while the shop is closed before choosing a backpack."; return; }
             var source = snapshot.Items.Find(entry => entry.Id == request.itemId);
             var live = Capture();
-            if (source == null || !live.Items.Exists(entry => ReferenceEquals(entry.Item, source.Item) && ReferenceEquals(entry.Container.Grid, source.Container.Grid)) ||
+            if (source == null || !IsStillPresent(live, source) ||
                 !source.Item.IsTag("BACKPACK_TAG") || !CanMoveItem(source.Item))
             { reply.message = "That item is no longer available as a backpack."; Invalidate(); return; }
             EmporiumEntry.Instance.selectedBackpack = source.Item;
@@ -509,6 +510,22 @@ namespace ProbablyStolenMcpBridge
             internal readonly List<GridEntry> Grids = new List<GridEntry>();
             internal readonly List<ItemEntry> Items = new List<ItemEntry>();
             internal readonly HashSet<GameInventory> Seen = new HashSet<GameInventory>();
+
+            internal bool Matches(InventorySnapshot current)
+            {
+                if (Grids.Count != current.Grids.Count || Items.Count != current.Items.Count) return false;
+                for (int i = 0; i < Grids.Count; i++)
+                    if (!ReferenceEquals(Grids[i].Grid, current.Grids[i].Grid) || Grids[i].Name != current.Grids[i].Name)
+                        return false;
+                for (int i = 0; i < Items.Count; i++)
+                {
+                    var item = Items[i];
+                    var other = current.Items[i];
+                    if (!ReferenceEquals(item.Item, other.Item) || item.Container.Id != other.Container.Id ||
+                        item.Quantity != other.Quantity || item.Name != other.Name) return false;
+                }
+                return true;
+            }
         }
 
         private sealed class GridEntry

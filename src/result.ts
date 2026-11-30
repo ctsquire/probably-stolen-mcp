@@ -25,14 +25,19 @@ function prune(value: unknown): unknown {
   if (value === null || typeof value !== 'object') return value;
   const kept: JsonObject = {};
   for (const [key, field] of Object.entries(value)) {
-    if (!isEmpty(field)) kept[key] = prune(field);
+    if (key === 'saveSlots' && Array.isArray(field) && field.length > 0) {
+      // Save rows are records clients can pass back to load_save_slot. Slot zero is a valid ID.
+      kept[key] = field;
+    } else if (!isEmpty(field)) {
+      kept[key] = prune(field);
+    }
   }
   return kept;
 }
 
 /**
  * Drops false, zero, empty-string, null and empty-list fields from a game reply, at every depth, so
- * replies carry only what is true or present. `ok` is always kept. Numbers inside lists stay, so
+ * replies carry only what is true or present. `ok` and save-slot rows retain their explicit values. Numbers inside lists stay, so
  * per-position lists such as a bargain's successChance keep their length.
  */
 export function compactReply(reply: JsonObject): JsonObject {
