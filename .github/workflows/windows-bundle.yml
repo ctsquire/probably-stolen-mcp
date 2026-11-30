@@ -21,7 +21,12 @@ jobs:
       - run: npm run build
       - run: ./windows/pack.ps1 -OutputDirectory release
       - run: node test/windows-bundle.ts release/probably-stolen-win-x64.mcpb
-      - run: Copy-Item windows/connect.ps1 release/connect.ps1
+      - name: Stage the connector and Workshop upload
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          (Get-Content windows/connect.ps1 -Raw).Replace('@RELEASE_TAG@', "v$version") |
+            Set-Content release/connect.ps1 -Encoding utf8BOM
+          ./windows/stage-workshop.ps1 -OutputPath release/probably-stolen-workshop.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-connect
