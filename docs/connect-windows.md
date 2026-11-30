@@ -8,7 +8,7 @@ When a player asks to connect, run the following in native Windows PowerShell on
 
 ```powershell
 $client = 'Codex'
-$release = 'vX.Y.Z' # Replace with the release shown on the Workshop listing.
+$release = 'v0.15.0'
 $script = Join-Path $env:TEMP "probably-stolen-connect-$([guid]::NewGuid()).ps1"
 Invoke-WebRequest -UseBasicParsing "https://github.com/ctsquire/probably-stolen-mcp/releases/download/$release/connect.ps1" -OutFile $script -ErrorAction Stop
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Client $client
@@ -18,7 +18,7 @@ If the app's CLI is outside PATH, add its installation directory to this shell's
 
 ## Claude Desktop
 
-Download `probably-stolen-win-x64.mcpb` from the [release](https://github.com/ctsquire/probably-stolen-mcp/releases) shown on the Workshop listing. Open it with Claude Desktop and choose **Install**. You can also drag the file into **Settings → Extensions**.
+Download the [Windows x64 extension](https://github.com/ctsquire/probably-stolen-mcp/releases/download/v0.15.0/probably-stolen-win-x64.mcpb). Open it with Claude Desktop and choose **Install**. You can also drag the file into **Settings → Extensions**.
 
 ## Verify the connection
 

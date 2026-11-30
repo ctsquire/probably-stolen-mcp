@@ -55,12 +55,14 @@ function Test-WorkshopRegistration($command, $arguments) {
 
 function Save-UpdatedConfig($path, $previous, $contents) {
     $tempConfig = "$path.$([guid]::NewGuid().ToString('N')).tmp"
+    $backup = "$tempConfig.bak"
     try {
         [IO.File]::WriteAllText($tempConfig, $contents, [Text.UTF8Encoding]::new($false))
         if ([IO.File]::ReadAllText($path) -cne $previous) { throw 'The client settings changed. Run the connector again.' }
-        [IO.File]::Replace($tempConfig, $path, $null)
+        [IO.File]::Replace($tempConfig, $path, $backup)
     } finally {
         if (Test-Path -LiteralPath $tempConfig) { Remove-Item -LiteralPath $tempConfig -Force }
+        if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force }
     }
 }
 

@@ -2,6 +2,15 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## 0.15.0
+
+Bridge: version 27 or newer. Workshop users should update the subscribed item and restart the game. For a manual install, run `npx -y probably-stolen-mcp@0.15.0 install` with the game closed.
+
+- Windows setup downloads the bundle for this release. Rerun the connector with `-Upgrade` to update a Workshop-managed Codex or Claude Code entry and preserve its environment settings.
+- Trade quotes now track item identities, quantities and prices. Buy All reports partial moves and checks the outcome. Dialogue choices with an unknown credit effect must be made in the game.
+- Save slot zero remains visible, inventory pages share a snapshot when nothing changes, and a failed bridge replacement can restore the previous installation.
+- The release includes the Workshop archive and build fingerprints.
+
 ## 0.14.0
 
 Bridge: version 26 is the current Workshop build.
