@@ -118,7 +118,7 @@ async function replaceBridge(gameDirectory: string, modFolder: string, bundleDir
   const staging = await mkdtemp(join(gameDirectory, '.probably-stolen-mcp-install-'));
   const prepared = join(staging, 'new');
   const backup = join(staging, 'previous');
-  let keepBackup = false;
+  const recovery = { keepBackup: false };
   try {
     const previouslyInstalled = await exists(modFolder);
     if (previouslyInstalled) await cp(modFolder, prepared, { recursive: true, verbatimSymlinks: true });
@@ -136,7 +136,7 @@ async function replaceBridge(gameDirectory: string, modFolder: string, bundleDir
       if (previouslyInstalled) {
         try { await rename(backup, modFolder); }
         catch (rollbackError) {
-          keepBackup = true;
+          recovery.keepBackup = true;
           throw new Error(`The previous bridge is intact at "${backup}". Restore that folder to "${modFolder}" before launching the game.`, { cause: rollbackError });
         }
       }
@@ -148,6 +148,6 @@ async function replaceBridge(gameDirectory: string, modFolder: string, bundleDir
     }
     throw error;
   } finally {
-    if (!keepBackup) await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    if (!recovery.keepBackup) await rm(staging, { recursive: true, force: true }).catch(() => undefined);
   }
 }
