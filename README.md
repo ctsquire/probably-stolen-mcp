@@ -17,7 +17,7 @@ The game saves when you sleep, as it normally does. Claude is told never to slee
 ## Windows quick start
 
 1. [Subscribe to the bridge on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3848134342). In the game's **Mods** menu, enable **Probably Stolen MCP Bridge**, approve file access, and restart the game through Steam. Stay at the main menu.
-2. **Claude Desktop** users can [download the Windows extension for v0.15.0](https://github.com/ctsquire/probably-stolen-mcp/releases/download/v0.15.0/probably-stolen-win-x64.mcpb), open it with Claude Desktop and click **Install**.
+2. **Claude Desktop** users can [download the Windows x64 extension](https://github.com/ctsquire/probably-stolen-mcp/releases/latest/download/probably-stolen-win-x64.mcpb), open it with Claude Desktop and click **Install**. The extension includes Node.js and registers the local server for you.
 
    **Codex or Claude Code** users can paste this instruction into the AI app on their Windows PC.
 
@@ -44,7 +44,7 @@ You need [Node.js](https://nodejs.org/) 22.18 or newer and the Steam version of 
    claude mcp add probably-stolen -- cmd /c npx -y probably-stolen-mcp
    ```
 
-   For Claude Desktop, see [below](#connect-to-claude-desktop).
+   For a manual Claude Desktop setup, see [below](#connect-to-claude-desktop).
 4. Start a new chat and ask Claude to check the game. At the main menu it should report `atMainMenu: true`.
 
 To update, close the game and run `npx -y probably-stolen-mcp@latest install` again. The server itself updates the next time your client starts it.
@@ -60,7 +60,7 @@ To update, close the game and run `npx -y probably-stolen-mcp@latest install` ag
 
 ## Connect to Claude Desktop
 
-After installing the bridge (step 1 above), add the server to `claude_desktop_config.json` (**Settings → Developer → Edit Config** in Claude Desktop) and restart Claude:
+Windows Workshop subscribers can install the extension in the [Windows quick start](#windows-quick-start). If you installed the bridge manually with npm, add the server to `claude_desktop_config.json` (**Settings → Developer → Edit Config** in Claude Desktop) and restart Claude:
 
 ```json
 {

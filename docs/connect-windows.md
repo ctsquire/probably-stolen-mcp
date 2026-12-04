@@ -4,7 +4,7 @@ Subscribe to [Workshop item 3848134342](https://steamcommunity.com/sharedfiles/f
 
 ## Claude Desktop
 
-Open the [Windows x64 extension for v0.15.0](https://github.com/ctsquire/probably-stolen-mcp/releases/download/v0.15.0/probably-stolen-win-x64.mcpb) with Claude Desktop and choose **Install**. The extension includes its own runtime. You can also drag the file into **Settings → Extensions**. Open a new chat and ask “Use get_live_shop. Am I at the main menu?”
+Open the [Windows x64 extension](https://github.com/ctsquire/probably-stolen-mcp/releases/latest/download/probably-stolen-win-x64.mcpb) with Claude Desktop and choose **Install**. The extension includes its own runtime. You can also drag the file into **Settings → Extensions**. Open a new chat and ask “Use get_live_shop. Am I at the main menu?”
 
 ## Codex and Claude Code
 
@@ -12,9 +12,8 @@ When a player asks to connect, run the following in native Windows PowerShell on
 
 ```powershell
 $client = 'Codex'
-$release = 'v0.15.0'
 $script = Join-Path $env:TEMP "probably-stolen-connect-$([guid]::NewGuid()).ps1"
-Invoke-WebRequest -UseBasicParsing "https://github.com/ctsquire/probably-stolen-mcp/releases/download/$release/connect.ps1" -OutFile $script -ErrorAction Stop
+Invoke-WebRequest -UseBasicParsing 'https://github.com/ctsquire/probably-stolen-mcp/releases/latest/download/connect.ps1' -OutFile $script -ErrorAction Stop
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Client $client
 ```
 

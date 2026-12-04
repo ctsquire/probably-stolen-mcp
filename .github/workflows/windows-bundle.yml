@@ -38,8 +38,8 @@ jobs:
             'manifest.xml' = $record.manifestSha256
             'preview.jpg' = $record.previewSha256
           }
-          $files = @(Get-ChildItem "$unpacked/content" -Recurse -Force -File)
-          if ($files.Count -ne $expected.Count) { throw 'Unexpected Workshop content.' }
+          $files = @(Get-ChildItem $unpacked -Recurse -Force -File)
+          if ($files.Count -ne (1 + $expected.Count)) { throw 'Unexpected files in the Workshop archive.' }
           foreach ($name in $expected.Keys) {
             if ((Get-FileHash "$unpacked/content/$name").Hash -ne $expected[$name]) {
               throw "Workshop content differs from the release record at $name."

@@ -7,6 +7,9 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $bridge = Join-Path $repo 'bridge'
 $info = Get-Content (Join-Path $bridge 'build-info.json') -Raw | ConvertFrom-Json
+if ($info.steamBuild -notmatch '^\d+$' -or [string]::IsNullOrWhiteSpace($info.compiler)) {
+    throw 'The release record must identify the installed Steam build and C# compiler.'
+}
 $sourceHash = & (Join-Path $repo 'game-bridge/source-hash.ps1')
 if ($info.sourceSha256 -ne $sourceHash) { throw 'Rebuild bridge/ from the current source with build.ps1 -Bundle.' }
 $preview = Join-Path $PSScriptRoot 'workshop-preview.jpg'

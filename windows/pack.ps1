@@ -28,7 +28,7 @@ try {
         name = 'probably-stolen-mcp'
         display_name = 'Probably Stolen'
         version = $version
-        description = 'Connect to the Probably Stolen Steam Workshop bridge on Windows.'
+        description = 'Play Probably Stolen with Claude on Windows x64. Enable the Steam Workshop bridge, approve file access and restart the game through Steam. This extension includes the runtime. At the main menu, ask Claude to call get_live_shop.'
         author = @{ name = 'probably-stolen-mcp' }
         license = 'MIT'
         tools_generated = $true
