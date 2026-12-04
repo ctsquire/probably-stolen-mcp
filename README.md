@@ -17,11 +17,12 @@ The game saves when you sleep, as it normally does. Claude is told never to slee
 ## Windows quick start
 
 1. [Subscribe to the bridge on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3848134342). In the game's **Mods** menu, enable **Probably Stolen MCP Bridge**, approve file access, and restart the game through Steam. Stay at the main menu.
-2. **Codex or Claude Code:** paste the instruction below into the AI app on your Windows PC.
+2. **Claude Desktop** users can [download the Windows extension for v0.15.0](https://github.com/ctsquire/probably-stolen-mcp/releases/download/v0.15.0/probably-stolen-win-x64.mcpb), open it with Claude Desktop and click **Install**.
+
+   **Codex or Claude Code** users can paste this instruction into the AI app on their Windows PC.
 
    > Connect this app to Probably Stolen using the Windows Workshop setup at https://github.com/ctsquire/probably-stolen-mcp/blob/main/docs/connect-windows.md. Use the setup command for this app, then call get_live_shop and tell me whether I'm at the main menu.
 
-   **Claude Desktop:** [Download the Windows extension](https://github.com/ctsquire/probably-stolen-mcp/releases/latest/download/probably-stolen-win-x64.mcpb), open it with Claude Desktop and click **Install**.
 3. If the app asks for a fresh chat, open one and ask **“Use get_live_shop. Am I at the main menu?”** A connected game at the menu reports `atMainMenu: true`.
 
 The Workshop connection includes the Windows x64 runtime. [Other local MCP clients and setup troubleshooting](docs/connect-windows.md).
