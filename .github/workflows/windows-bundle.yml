@@ -27,6 +27,24 @@ jobs:
           (Get-Content windows/connect.ps1 -Raw).Replace('@RELEASE_TAG@', "v$version") |
             Set-Content release/connect.ps1 -Encoding utf8BOM
           ./windows/stage-workshop.ps1 -OutputPath release/probably-stolen-workshop.zip
+      - name: Verify the Workshop upload directory and release record
+        shell: pwsh
+        run: |
+          $unpacked = Join-Path $env:RUNNER_TEMP 'workshop-release'
+          Expand-Archive release/probably-stolen-workshop.zip $unpacked
+          $record = Get-Content "$unpacked/build-info.json" -Raw | ConvertFrom-Json
+          $expected = @{
+            'ProbablyStolenMcpBridge.dll' = $record.dllSha256
+            'manifest.xml' = $record.manifestSha256
+            'preview.jpg' = $record.previewSha256
+          }
+          $files = @(Get-ChildItem $unpacked -Recurse -Force -File)
+          if ($files.Count -ne (1 + $expected.Count)) { throw 'Unexpected files in the Workshop archive.' }
+          foreach ($name in $expected.Keys) {
+            if ((Get-FileHash "$unpacked/content/$name").Hash -ne $expected[$name]) {
+              throw "Workshop content differs from the release record at $name."
+            }
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-connect

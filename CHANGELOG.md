@@ -2,6 +2,11 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## Unreleased
+
+- The Workshop upload includes the item preview and a separate record of the game build, compiler and asset hashes. Maintainers can verify the DLL against a local rebuild.
+- The Windows setup guide links to the latest extension and connector. Bridge update messages now include the Steam Workshop recovery steps.
+
 ## 0.15.0
 
 Bridge: version 27 or newer. Workshop users should update the subscribed item and restart the game. For a manual install, run `npx -y probably-stolen-mcp@0.15.0 install` with the game closed.
