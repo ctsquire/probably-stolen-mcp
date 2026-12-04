@@ -2,13 +2,10 @@ Let an AI assistant mind the counter in Probably Stolen. Serve customers, haggle
 
 1. Subscribe here. In the game's Mods menu, enable Probably Stolen MCP Bridge and approve file access. Restart the game through Steam and leave it at the main menu.
 
-2. Connect your AI app on Windows x64. Choose the instructions for the app you use.
+2. On the same Windows x64 PC, paste this into Codex or Claude Code:
 
-Codex or Claude Code — paste this into your app:
-Use the Windows setup guide in the GitHub repository ctsquire/probably-stolen-mcp to connect this app to my game. Then call get_live_shop and tell me if I'm at the main menu.
+Connect this app to my Probably Stolen game using the probably-stolen-mcp Windows Workshop connector. Then call get_live_shop and tell me if I'm at the main menu.
 
-Claude Desktop — search GitHub for ctsquire/probably-stolen-mcp. Open the project's latest release. Under Assets, download probably-stolen-win-x64.mcpb. Open the file with Claude Desktop and click Install. In a new chat, ask: Use get_live_shop. Am I at the main menu?
-
-A connected game reports atMainMenu: true. Both setups include the runtime.
+A connected game reports atMainMenu: true.
 
 The bridge uses local files for game commands and requested screenshots. Sleeping saves your game as usual. This is an unofficial fan project.
