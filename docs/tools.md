@@ -50,8 +50,8 @@ Every tool the server offers, and how the live game controls behave. MCP clients
 | `set_game_status` | Shows a short progress message at the top center of the screen. It clears automatically or when passed empty text. |
 | `list_save_slots` | Lists saved games from the main menu, most recent first, with slot number, name, day, and credits. |
 | `load_save_slot` | Loads a slot from `list_save_slots` from the main menu. |
-| `get_new_game_options` | Lists the starting scenarios, difficulties, and starting perks that a new game can use. |
-| `start_new_game` | Starts a new game from the main menu in a fresh save slot, choosing a scenario, difficulty, perks, and intro and endless options. |
+| `get_new_game_options` | Lists the starting scenarios, difficulties, and starting perks that a new game can use. Each difficulty says whether the tools can start it (`canStart`); the Custom (House Rules) difficulty cannot. |
+| `start_new_game` | Starts a new game from the main menu in a fresh save slot, choosing a scenario, difficulty, perks, and intro and endless options. It refuses the Custom difficulty, whose rules the player sets in the game's own menu. |
 | `run_end_action` | On the ending screen, keeps playing the same run when the ending allows it (such as buying the shop), or returns to the main menu. |
 | `exit_to_main_menu` | Leaves the loaded game for the main menu like the pause menu does, discarding anything since the last save. |
 | `quit_game` | Exits the loaded game on explicit request. Changes since the last save are discarded. |

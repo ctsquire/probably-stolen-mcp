@@ -104,6 +104,12 @@ namespace ProbablyStolenMcpBridge
                 "Listed " + rows.Count + (ids.Count > rows.Count ? " of " + ids.Count : "") + " saves, most recent first.";
         }
 
+        // The player sets Custom (House Rules) on the game's own settings screen; the tools cannot.
+        private static bool IsCustomDifficulty(string id)
+        {
+            return string.Equals(id, "custom", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static bool IsFirstRun()
         {
             return SaveFiles.IndexLoad("totalRunCount", 0) == 0;
@@ -133,7 +139,7 @@ namespace ProbablyStolenMcpBridge
             var difficulties = new List<DifficultyRow>();
             foreach (Difficulty d in Difficulty.GetAll())
             {
-                difficulties.Add(new DifficultyRow { difficultyId = d.id, name = d.GetTitle(), summary = d.GetSubtitle() });
+                difficulties.Add(new DifficultyRow { difficultyId = d.id, name = d.GetTitle(), summary = d.GetSubtitle(), canStart = !IsCustomDifficulty(d.id) });
             }
             var perks = new List<PerkRow>();
             foreach (StartingPerk p in AllPerks())
@@ -172,6 +178,8 @@ namespace ProbablyStolenMcpBridge
             Difficulty difficulty = Difficulty.Get(string.IsNullOrEmpty(request.difficultyId) ? DefaultDifficulty : request.difficultyId);
             if (difficulty == null)
             { reply.message = "Unknown difficulty. Read get_new_game_options for valid IDs."; return false; }
+            if (IsCustomDifficulty(difficulty.id))
+            { reply.message = "The custom difficulty cannot be started from the tools. Ask the player to set up a Custom run in the game's own menu."; return false; }
 
             var chosen = new List<StartingPerk>();
             string[] perkIds = request.perkIds ?? new string[0];
@@ -286,6 +294,7 @@ namespace ProbablyStolenMcpBridge
         public string difficultyId;
         public string name;
         public string summary;
+        public bool canStart;
     }
 
     [Serializable]

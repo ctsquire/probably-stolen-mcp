@@ -52,6 +52,8 @@ const readOnly: ToolAnnotations = { readOnlyHint: true, openWorldHint: false };
 const action: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const destructive: ToolAnnotations = { ...action, destructiveHint: true };
 
+const customDifficultyMessage = 'The custom difficulty (House Rules) cannot be started with this tool, because its rules are set on the game\'s own settings screen. Ask the player to set up a Custom run in the game\'s menu, or choose another difficulty from get_new_game_options.';
+
 export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_live_shop',
@@ -610,7 +612,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_new_game_options',
     title: 'Read the new-game choices',
-    description: 'From the main menu, list starting scenarios (with canStart), difficulties, and starting perks with their point costs, extra slots, and incompatibilities. perksAllowed is false until the first run is complete.',
+    description: 'From the main menu, list starting scenarios (with canStart), difficulties (each with canStart; the Custom "House Rules" difficulty is false because the player sets its rules in the game’s own menu), and starting perks with their point costs, extra slots, and incompatibilities. perksAllowed is false until the first run is complete.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('new_game_options'),
@@ -619,7 +621,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'start_new_game',
     title: 'Start a new Probably Stolen game',
-    description: 'From the main menu, start a new game in a fresh save slot without touching existing saves. Defaults to the apprentice (Generalist) scenario on normal difficulty with no perks. Read get_new_game_options for valid scenario, difficulty, and perk IDs. Perk costs must total at most 3. Then poll get_live_shop until it reports a loaded shop. Only call this tool when the user requests gameplay.',
+    description: 'From the main menu, start a new game in a fresh save slot without touching existing saves. Defaults to the apprentice (Generalist) scenario on normal difficulty with no perks. Read get_new_game_options for valid scenario, difficulty, and perk IDs. The custom difficulty cannot be started with this tool: the player sets up a Custom run in the game’s own menu. Perk costs must total at most 3. Then poll get_live_shop until it reports a loaded shop. Only call this tool when the user requests gameplay.',
     inputSchema: {
       scenarioId: z.string().trim().min(1).max(80).default('apprentice'),
       difficultyId: z.string().trim().min(1).max(80).default('normal'),
@@ -628,9 +630,14 @@ export const gameTools: GameTool[] = [
       perkIds: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
     },
     annotations: action,
-    plan: args => new Set(args.perkIds).size === args.perkIds.length
-      ? send('new_game', args)
-      : { error: 'List each perk only once.' },
+    plan: args => {
+      if (args.difficultyId.toLowerCase() === 'custom') {
+        return { error: customDifficultyMessage };
+      }
+      return new Set(args.perkIds).size === args.perkIds.length
+        ? send('new_game', args)
+        : { error: 'List each perk only once.' };
+    },
   }),
 
   defineTool({
