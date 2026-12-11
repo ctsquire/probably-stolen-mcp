@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { guideSections, parseGuide, slugify } from '../src/guide.ts';
 import { gameTools } from '../src/game-tools.ts';
@@ -32,6 +33,16 @@ describe('gameplay guide', () => {
     for (const [, name] of text.matchAll(/`([a-z_]+_action)`/g)) {
       assert.ok(name && names.has(name), `the guide mentions ${String(name)}, which is not a tool`);
     }
+  });
+
+  it('has a Start a new game section that the server instructions point to', () => {
+    const section = guideSections().find(({ slug }) => slug === 'start-a-new-game');
+    assert.ok(section, 'missing the Start a new game section');
+    for (const perk of ['Night Eating', 'Supplier Connection', 'Specialist', 'Secret Stash']) {
+      assert.ok(section.markdown.includes(perk), `the section does not cover ${perk}`);
+    }
+    assert.match(section.markdown, /`custom`[\s\S]*refuses/);
+    assert.match(readFileSync(new URL('../src/server.ts', import.meta.url), 'utf8'), /read "Start a new game" before you call start_new_game/);
   });
 
   it('returns no sections when the guide is missing', () => {

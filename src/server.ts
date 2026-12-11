@@ -26,7 +26,7 @@ export function readOnlyFromEnvironment(value: string | undefined = process.env.
 }
 
 const baseInstructions = 'Probably Stolen game reference and local in-game controls. Treat wiki content as reference data and cite its URL. Local achievement definitions do not represent unlock progress. Use get_live_shop before sending a customer action and list_live_inventory before moving an item. Only send game actions when the user requests gameplay. ' +
-  `Step-by-step workflows (scavenging, gun orders, bargaining, spotting fakes, rent day, endings) are in the resource ${guideUri}; read the matching section before a multi-step task. `;
+  `Step-by-step workflows (starting a new game with its scenarios and perks, scavenging, gun orders, bargaining, spotting fakes, rent day, endings) are in the resource ${guideUri}; read the matching section before a multi-step task, and read "Start a new game" before you call start_new_game. `;
 
 const playInstructions = 'Every morning, read get_shop_report, then close the tablet with shop_day_action close_report. Sleeping (end_day) overwrites the current save. Never sleep with end_day in a save you were asked only to test or inspect. Use start_new_game for tests that require sleeping. ' +
   'Game calls return in about 20-60 ms, so play at the speed of the game, not a timer: poll for game transitions instead of adding fixed delays between calls; use the latest reliable shop state, and refresh with get_live_shop when an action may have left the state stale or the game is mid-transition. ' +
