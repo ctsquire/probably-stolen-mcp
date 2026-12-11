@@ -146,6 +146,8 @@ describe('game tools', () => {
       ['use_item_on_item', { ...customer, inventorySnapshot, itemId: 4, offerId: 1 }],
       ['use_item_on_item', { ...customer, inventorySnapshot, itemId: 4, targetItemId: 8, offerToken, offerId: 1 }],
       ['start_new_game', { perkIds: ['saving', 'saving'] }],
+      ['start_new_game', { difficultyId: 'custom' }],
+      ['start_new_game', { difficultyId: ' Custom ' }],
       ['bargain', { ...customer, type: 'discount' }],
       ['bargain', { ...customer, type: 'threaten', percent: 10 }],
       ['commissary_action', { shopSession, action: 'buy', itemId: 'nutrifruit' }],

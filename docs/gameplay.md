@@ -2,6 +2,10 @@
 
 How each part of the game maps onto the tools and the fields `get_live_shop` reports. See [tools.md](tools.md) for the full tool list.
 
+## Start a new game
+
+Read `get_new_game_options` first. Each difficulty has `canStart`. The Custom (House Rules) difficulty is not startable from the tools, because the player sets its rules on the game’s own settings screen and a Custom run may earn no achievements. If the player wants one, ask them to set it up in the game’s menu. The Junker start appears in the scenario list like the others.
+
 ## Scavenge after closing
 
 1. Close the shop and check `canVisitDumpingGround` in `get_live_shop`. Pick an item marked `canBeOutingBackpack` with `select_outing_backpack` if you want more carrying space.

@@ -4,6 +4,7 @@ Notable changes to the MCP server and the in-game bridge. The server needs the b
 
 ## Unreleased
 
+- `start_new_game` refuses the Custom (House Rules) difficulty added in game 1.0.1, and `get_new_game_options` marks it as not startable from the tools. The player sets up a Custom run in the game's own menu. This needs a rebuilt bridge to show `canStart`; the refusal itself works with the current server.
 - The Workshop upload includes the item preview and a separate record of the game build, compiler and asset hashes. Maintainers can verify the DLL against a local rebuild.
 - The Windows setup guide links to the latest extension and connector. Bridge update messages now include the Steam Workshop recovery steps.
 
