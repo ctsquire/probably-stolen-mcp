@@ -76,6 +76,28 @@ describe('live action hints', () => {
     ]);
   });
 
+  it('explains how a gun order pays without treating an item reward of 0 credits as worthless', () => {
+    const reason = (fields: Record<string, unknown>): string => {
+      const hint = actionHints('get_live_shop', { ok: true, hasCustomer: true, canDeliverGunOrder: true, ...fields })
+        .find(candidate => candidate.tool === 'deliver_gun_order');
+      assert.ok(hint);
+      return hint.reason;
+    };
+    const credits = reason({ gunOrderRewardKind: 'credits', gunOrderReward: 180 });
+    assert.equal(credits, 'The gun meets the order; pass gunOrderReward as expectedPrice.');
+    assert.equal(reason({ gunOrderReward: 180 }), credits, 'a bridge without gunOrderRewardKind is read as a credit order');
+
+    const items = reason({ gunOrderRewardKind: 'items', gunOrderReward: 0, gunOrderCreditValue: 240 });
+    assert.match(items, /pays in goods, not credits/);
+    assert.match(items, /gunOrderCreditValue/);
+    assert.match(items, /Pass gunOrderReward \(0\) as expectedPrice/);
+    assert.doesNotMatch(credits, /goods/);
+
+    assert.match(reason({ gunOrderRewardKind: 'credits', gunOrderFactionDeal: true }), /faction discount is accepted/);
+    assert.match(reason({ gunOrderRewardKind: 'items', gunOrderFactionDeal: true }), /goods.*faction discount/s);
+    assert.doesNotMatch(reason({ gunOrderRewardKind: 'credits', gunOrderFactionDeal: false }), /faction/);
+  });
+
   it('waits for travel and explains what to do with outing ground items before returning', () => {
     assert.deepEqual(commands({ shopState: 'CLOSED', canVisitCommissary: true, canSleep: true }), ['afterhours_action visit_commissary']);
     assert.deepEqual(commands({ outingInTransit: true, outingLocation: 'commissary' }, 'afterhours_action'), ['get_live_shop']);
