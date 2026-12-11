@@ -40,6 +40,11 @@ const replySchema = z.looseObject({
   id: z.string(),
   ok: z.boolean(),
   bridgeVersion: z.number().optional(),
+  bridgeWarnings: z.string().optional(),
+  /** The running game's Application.version, on status replies. */
+  gameVersion: z.string().optional(),
+  /** On status replies: the bridge's dialogue price table was checked on this game version. */
+  dialoguePricesVerified: z.boolean().optional(),
 });
 const bridgeInstanceSchema = z.string().regex(/^[a-f0-9]{32}$/);
 

@@ -434,6 +434,11 @@ namespace ProbablyStolenMcpBridge
             PlayerStore store = !atMainMenu && EmporiumEntry.Instance != null && PlayerStore.IsInstanceExist() ? PlayerStore.Instance : null;
             var reply = NewReply(request);
             reply.atMainMenu = atMainMenu;
+            if (request.command == "status")
+            {
+                reply.gameVersion = CreditQuote.RunningGameVersion;
+                reply.dialoguePricesVerified = CreditQuote.NamesVerified;
+            }
             // A session belongs to one PlayerStore. The main menu ends it, and a different store
             // (a game started or loaded from the game's own menus, or a brand-new game, which does
             // not raise OnGameLoadedLate) starts a fresh one.
@@ -942,6 +947,10 @@ namespace ProbablyStolenMcpBridge
         public int version;
         public int bridgeVersion;
         public string bridgeWarnings;
+        /// <summary>The running game's Application.version, on status replies.</summary>
+        public string gameVersion;
+        /// <summary>On status replies: the dialogue price table was checked on this game version.</summary>
+        public bool dialoguePricesVerified;
         public string bridgeInstance;
         public bool actionMayHaveRun;
         public string id;
