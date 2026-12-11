@@ -75,6 +75,22 @@ Read `dialogueChannel`, `dialogueLine`, and `dialogueChoices` in `get_live_shop`
 
 Use `phone_action` to list answering contacts and dial a number. After calling Joe Wild’s assistant on `8376`, choose the response for browsing services. Once the Network is open, `wild_network_action` returns its upgrade list and prices. Purchases spend Wild’s favor first and pay any remainder in credits.
 
+## Start a new game
+
+Only start a new game when the player asks for gameplay. Call `get_new_game_options` first. It lists the starting scenarios (each with `canStart`), the difficulties, and the starting perks with their point costs, extra slots and incompatibilities. Use those IDs in `start_new_game`. Perks cost points and the total must be 3 or fewer. `perksAllowed` is false until the player has finished a first run, so start without perks until it is true. Then poll `get_live_shop` until a shop loads. A new game uses a fresh save slot and leaves existing saves alone.
+
+**Scenarios.** Read the name and `canStart` for each in `get_new_game_options`; do not start one that cannot start yet. The default is `apprentice` (Generalist), the standard start. `fence` is another start. <!-- verify in game: scenario IDs and names, including fence -->  The Junker start (game 1.0.1) is built around ruined machines, the Deconstructor and a Scavenger who sells ruined machines. <!-- verify in game: Junker scenario ID, its one-line description and its starting stock -->
+
+**Difficulty.** Use `normal` unless the player picks another. The Custom difficulty ("House Rules", id `custom`) has rules the player sets on the game's own settings screen, so `start_new_game` refuses it. Ask the player to set up a Custom run in the game's menu themselves. A Custom run counts as the hardest standard difficulty its rules match, or as off the ladder with no achievements when they match none.
+
+**Perks that change day-to-day play.** Take each perk's cost, extra slots and incompatibilities from `get_new_game_options`, and read the active perks in `get_shop_report`. The effects below come from the 1.0.1 API notes; check anything marked in the source against the game's own text.
+
+- **Night Eating.** During the night it eats one unit of any owned item that has calories. That can be stock you meant to sell. The game keeps items tagged important safe, but no tool can mark an item important, so you cannot protect stock. Before sleeping, sell or move food you want to keep, and expect the Nightly Report to show something eaten. <!-- verify in game: what Night Eating's text says it eats, whether it eats the cheapest or a random item, and whether it can eat the last unit of a stack -->
+- **Supplier Connection.** Supplier introductions unlock silently at the start, with no unlock message. Read what is available (the Network and `phone_action`) instead of waiting to be told. <!-- verify in game: which suppliers it introduces and whether any cost or condition applies -->
+- **Specialist.** Network upgrades for other professions cost more, and two upgrades exist only in Specialist runs and stay hidden otherwise. Check prices with `wild_network_action` before buying. <!-- verify in game: how much dearer other professions' upgrades are, which professions and what the two Specialist-only upgrades do -->
+- **Specialist with Sawyer's Crew.** The two perks can now be taken together. That start has the Underground Exchange open, with its directive in the inventory. Read the Exchange offers in `get_shop_report` from day one. <!-- verify in game: the perk point costs of the pair and what Sawyer's Crew gives on its own -->
+- **Secret Stash.** The 1.0.1 API notes only name the perk. They say items kept in the Dumping Ground stash are in none of the store's item lists, so `list_live_inventory` may not show stock kept there. Count stock before and after sleeping and do not assume it is gone. <!-- verify in game: what Secret Stash does, whether it is the Dumping Ground stash, how items get in and whether a tool can reach them -->
+
 ## End a run
 
 When a run ends, `get_live_shop` sets `runEnded` with the game’s `endingId`, `endingReason`, and `endingDescription`, and refuses other actions. Buying the shop outright (`buyout` or `buyout_mortgage`) is the winning ending and sets `canContinuePlaying`: use `run_end_action` with `continue` to keep going or `return_to_menu` to finish. Other endings, such as `rent`, `arrest`, or `repo`, only return to the menu.
