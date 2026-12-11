@@ -118,6 +118,15 @@ function barterHints(shop: BridgeReply): ActionHint[] {
   return hints;
 }
 
+/** An item-reward order reports gunOrderReward 0 because it pays in goods, not because it is worthless. */
+function gunOrderReason(shop: BridgeReply): string {
+  const parts = shop.gunOrderRewardKind === 'items'
+    ? ['The gun meets the order. It pays in goods, not credits: gunOrderReward is 0 and gunOrderCreditValue is what the goods are worth in credits. Pass gunOrderReward (0) as expectedPrice.']
+    : ['The gun meets the order; pass gunOrderReward as expectedPrice.'];
+  if (shop.gunOrderFactionDeal === true) parts.push('The faction discount is accepted, so the credit amounts are already discounted.');
+  return parts.join(' ');
+}
+
 function tradeHints(shop: BridgeReply): ActionHint[] {
   const hints: ActionHint[] = [];
   const offers = rows(shop.customerOffers);
@@ -134,7 +143,7 @@ function tradeHints(shop: BridgeReply): ActionHint[] {
     hints.push({ tool: 'appraise_item', reason: 'Quote a value for the item the customer brought.' });
   }
   if (shop.canDeliverGunOrder === true) {
-    hints.push({ tool: 'deliver_gun_order', reason: 'The gun meets the order; pass gunOrderReward as expectedPrice.' });
+    hints.push({ tool: 'deliver_gun_order', reason: gunOrderReason(shop) });
   }
   if (shop.canBuyInformation === true) {
     hints.push({ tool: 'complete_trade', action: 'information', reason: 'Pay infoPrice to hear what the information dealer knows.' });

@@ -25,8 +25,17 @@ List `scratcher` in the live inventory and call `scratch_ticket` with the ticket
 
 When a customer's `customerIntent` is `GUNSMITH`, `get_live_shop` shows the order: `gunOrderRequest`, `gunOrderKind` (`spec`, `best`, or `service`), `gunOrderBaseReward`, and `gunOrderRequirements`, each with its stat, target, the gun's current value, bonus reward, and whether it is met. Inventory rows list each gun's current stats and each mod's slot and stat changes in `details`.
 
+Since game 1.0.1 an order can pay in two ways, shown in `gunOrderRewardKind`:
+
+- `credits`: the customer pays `gunOrderReward` credits when the gun is handed over.
+- `items`: the customer pays in goods instead of credits. `gunOrderReward` is then 0, which does not mean the order is worthless: `gunOrderCreditValue` is what the order would have paid in credits, as a guide to what the goods are worth. Nothing is paid in credits. The bridge does not yet name the goods; check the order on the game screen.
+
+`gunOrderReward` and `gunOrderCreditValue` are only filled once the order is accepted and a gun is ready to hand over.
+
+Some orders come from a faction. `gunOrderCustomerFaction` is the customer's faction (empty if they have none), and `gunOrderFactionDeal` is true when the faction discount has been accepted. With the discount accepted, `gunOrderBaseReward` and `gunOrderReward` are already the discounted amounts.
+
 1. For a `spec` or `best` order, pick a gun, fit mods with `fit_gun_mod`, and move the gun to the **Back counter** (the scale). For a `service` order, advance the greeting so the customer's gun appears on the counter, then fit mods to it; the customer pays for the parts.
-2. When `canDeliverGunOrder` is true, call `deliver_gun_order` with the current customer token and `gunOrderReward`.
+2. When `canDeliverGunOrder` is true, call `deliver_gun_order` with the current customer token and `gunOrderReward` (0 for an order paid in goods).
 3. Read the live shop again: the customer may stay to buy ammunition, a melee weapon, or munitions within a stated budget.
 
 ## Sell or buy several items at once

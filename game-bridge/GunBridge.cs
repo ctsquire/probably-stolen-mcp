@@ -98,6 +98,10 @@ namespace ProbablyStolenMcpBridge
             reply.gunOrderBaseReward = 0;
             reply.gunOrderGun = "";
             reply.gunOrderGunStats = "";
+            reply.gunOrderRewardKind = "";
+            reply.gunOrderCreditValue = 0;
+            reply.gunOrderFactionDeal = false;
+            reply.gunOrderCustomerFaction = "";
             var order = customer == null ? null : customer.gunOrderData;
             if (order == null || customer.clientIntent != StoreClient.ClientIntent.GUNSMITH) return;
 
@@ -112,6 +116,13 @@ namespace ProbablyStolenMcpBridge
             reply.gunOrderGunStats = Describe(gun);
             reply.gunOrderAccepted = accepted;
             reply.gunOrderReward = gun != null && accepted ? order.GetTotalReward(gun) : 0;
+            // Game 1.0.1: an item-reward order pays in goods, so GetTotalReward is 0 and GetCreditReward
+            // is what it would have paid in credits. A faction deal makes both rewards the discounted credits.
+            bool itemReward = order.isItemReward;
+            reply.gunOrderRewardKind = itemReward ? "items" : "credits";
+            reply.gunOrderCreditValue = itemReward && gun != null && accepted ? order.GetCreditReward(gun) : 0;
+            reply.gunOrderFactionDeal = order.HasFactionDeal();
+            reply.gunOrderCustomerFaction = customer.clientFaction ?? "";
             reply.canDeliverGunOrder = counterReady && accepted && gun != null && !customer.isBusinessComplete &&
                 NegociationUIManager.Instance != null && !NegociationUIManager.IsTradeLocked();
 
@@ -149,7 +160,9 @@ namespace ProbablyStolenMcpBridge
             if (request.expectedPrice != reply.gunOrderReward)
             { reply.message = "The order reward changed. Read the live shop again."; return false; }
             NegociationUIManager.Instance.OnOfferAcceptClick();
-            reply.message = "Delivered the gun order; read the live shop for follow-up requests.";
+            reply.message = reply.gunOrderRewardKind == "items"
+                ? "Delivered the gun order, which pays in goods rather than credits; read the live shop for follow-up requests."
+                : "Delivered the gun order; read the live shop for follow-up requests.";
             return true;
         }
     }

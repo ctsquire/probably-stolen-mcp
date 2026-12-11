@@ -1055,6 +1055,10 @@ namespace ProbablyStolenMcpBridge
         public string gunOrderGunStats;
         public bool gunOrderAccepted;
         public int gunOrderReward;
+        public string gunOrderRewardKind;
+        public int gunOrderCreditValue;
+        public bool gunOrderFactionDeal;
+        public string gunOrderCustomerFaction;
         public bool canDeliverGunOrder;
         public GunOrderRow[] gunOrderRequirements;
         public bool canReturnToMenu;

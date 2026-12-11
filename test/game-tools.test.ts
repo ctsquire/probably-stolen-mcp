@@ -37,6 +37,8 @@ const cases: Case[] = [
   ['use_item_on_item', { ...customer, inventorySnapshot, itemId: 9, offerToken, offerId: 1 }, 'use_item_on_item'],
   ['fit_gun_mod', { shopSession, inventorySnapshot, itemId: 20, targetItemId: 19 }, 'fit_gun_mod'],
   ['deliver_gun_order', { ...customer, expectedPrice: 180 }, 'deliver_gun_order'],
+  // An item-reward order (game 1.0.1) quotes gunOrderReward 0, which must still reach the bridge.
+  ['deliver_gun_order', { ...customer, expectedPrice: 0 }, 'deliver_gun_order'],
   ['scratch_ticket', { shopSession, inventorySnapshot, itemId: 7 }, 'scratch_ticket', { shopSession, inventorySnapshot, itemId: 7, redeem: true }],
   ['scratch_ticket', { shopSession, inventorySnapshot, itemId: 7, redeem: false }, 'scratch_ticket'],
   ['call_next_customer', { shopSession }, 'call_next'],
