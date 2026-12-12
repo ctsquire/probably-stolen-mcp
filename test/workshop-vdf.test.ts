@@ -62,7 +62,6 @@ describe('workshop_build_item VDF', () => {
     assert.equal(fields.get('contentfolder'), resolve(item.contentFolder).replaceAll('\\', '/'));
     assert.equal(fields.get('previewfile'), resolve(item.previewFile).replaceAll('\\', '/'));
     assert.doesNotMatch(fields.get('contentfolder') ?? '', /\\/);
-    assert.ok(resolve(fields.get('contentfolder') ?? '') === resolve(item.contentFolder));
   });
 
   it('refuses a path with a double quote, which would end the value', () => {
