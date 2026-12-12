@@ -180,7 +180,7 @@ describe('MCP server', () => {
 describe('dialogue price check on the running game version', () => {
   const dialogueToken = 'd'.repeat(32);
   const membersWarning = 'This game version lacks BargainUIManager.markupApplied, which the bridge reads.';
-  const pricesWarning = 'The game is version 1.0.1, but the bridge\'s dialogue prices were checked on 1.0.0; ' +
+  const pricesWarning = 'The game is version 1.0.1.5, but the bridge\'s dialogue prices were checked on game 1.0.0 (version 0.46D); ' +
     'dialogue choices it cannot price without that check report priceEffect unknown, and dialogue_action refuses them.';
 
   async function liveShop(status: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -209,10 +209,10 @@ describe('dialogue price check on the running game version', () => {
 
   it('reports an unverified game version and both warnings, and offers no priced choice', async () => {
     const shop = await liveShop({
-      gameVersion: '1.0.1', dialoguePricesVerified: false, bridgeWarnings: `${membersWarning} ${pricesWarning}`,
+      gameVersion: '1.0.1.5', dialoguePricesVerified: false, bridgeWarnings: `${membersWarning} ${pricesWarning}`,
       dialogueChoices: loanSharkChoices,
     });
-    assert.equal(shop.gameVersion, '1.0.1');
+    assert.equal(shop.gameVersion, '1.0.1.5');
     assert.equal('dialoguePricesVerified' in shop, false, 'false is left out like every other false flag');
     assert.equal(shop.bridgeWarnings, `${membersWarning} ${pricesWarning}`);
     assert.deepEqual(shop.dialogueChoices, [
@@ -224,7 +224,7 @@ describe('dialogue price check on the running game version', () => {
 
   it('still offers the rent payment on an unverified game version', async () => {
     const shop = await liveShop({
-      gameVersion: '1.0.1', dialoguePricesVerified: false, bridgeWarnings: pricesWarning, canPayRentNow: true, rentAmount: 400,
+      gameVersion: '1.0.1.5', dialoguePricesVerified: false, bridgeWarnings: pricesWarning, canPayRentNow: true, rentAmount: 400,
       dialogueChoices: [{ choiceId: 1, label: 'Pay rent', actionName: 'pay rent choice', enabled: true, price: 400, priceEffect: 'pay' }],
     });
     assert.equal(shop.rentAmount, 400);
@@ -234,8 +234,8 @@ describe('dialogue price check on the running game version', () => {
   });
 
   it('reports a verified game version without a warning', async () => {
-    const shop = await liveShop({ gameVersion: '1.0.0', dialoguePricesVerified: true, bridgeWarnings: '' });
-    assert.equal(shop.gameVersion, '1.0.0');
+    const shop = await liveShop({ gameVersion: '0.46D', dialoguePricesVerified: true, bridgeWarnings: '' });
+    assert.equal(shop.gameVersion, '0.46D');
     assert.equal(shop.dialoguePricesVerified, true);
     assert.equal('bridgeWarnings' in shop, false);
   });

@@ -49,8 +49,8 @@ namespace ProbablyStolenMcpBridge
         {
             if (CreditQuote.NamesVerified) return "";
             string running = CreditQuote.RunningGameVersion.Length == 0 ? "an unreported version" : CreditQuote.RunningGameVersion;
-            return "The game is version " + running + ", but the bridge's dialogue prices were checked on " +
-                CreditQuote.VerifiedGameVersion + "; dialogue choices it cannot price without that check report priceEffect unknown, " +
+            return "The game is version " + running + ", but the bridge's dialogue prices were checked on game " +
+                CreditQuote.VerifiedGameRelease + " (version " + CreditQuote.VerifiedGameVersion + "); dialogue choices it cannot price without that check report priceEffect unknown, " +
                 "and dialogue_action refuses them. Rent and the property buyout are unaffected. Update the bridge for this game version.";
         }
     }

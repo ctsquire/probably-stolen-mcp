@@ -1,7 +1,7 @@
 {
-    "steamBuild":  "26525552",
+    "steamBuild":  "27316719",
     "compiler":  "14.8.10001.0 built by: bd501acdc000004",
-    "sourceSha256":  "52ef8fa80a22e393890c9ec53651d0f660ef1a5b9d10d2a659c4eec6fd10cc15",
-    "dllSha256":  "6f745704edc672c737536ce69415f8a3e68edab5e16f4318064d558f84555606",
-    "manifestSha256":  "607e4092176a01fd04052e8f76a52d805df08d7cd32fd3d95cefe58fa5292ff2"
+    "sourceSha256":  "ca09483f67005d666f1dccafa6ee278b6c39a25707c26e7afddc7a17320333d2",
+    "dllSha256":  "2c91570f887b83f948bab19211ec520e8da34d52f9abee88b38890a7713e098f",
+    "manifestSha256":  "1d3a5239ccb2752a7662ad0978151b2b8b0245c32d849aeb5d26c153d810fd37"
 }

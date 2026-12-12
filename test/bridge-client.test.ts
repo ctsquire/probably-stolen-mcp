@@ -235,12 +235,12 @@ describe('bridge client', () => {
   });
 
   it('passes on the game version, the dialogue price check and bridge warnings', async () => {
-    const bridgeWarnings = 'The game is version 1.0.1, but the bridge\'s dialogue prices were checked on 1.0.0.';
-    const game = await startFakeGame(() => ({ ok: true, gameVersion: '1.0.1', dialoguePricesVerified: false, bridgeWarnings }));
+    const bridgeWarnings = 'The game is version 1.0.1.5, but the bridge\'s dialogue prices were checked on game 1.0.0 (version 0.46D).';
+    const game = await startFakeGame(() => ({ ok: true, gameVersion: '1.0.1.5', dialoguePricesVerified: false, bridgeWarnings }));
     try {
       const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
       const reply = await client.send('status', {});
-      assert.equal(reply.gameVersion, '1.0.1');
+      assert.equal(reply.gameVersion, '1.0.1.5');
       assert.equal(reply.dialoguePricesVerified, false);
       assert.equal(reply.bridgeWarnings, bridgeWarnings);
     } finally {

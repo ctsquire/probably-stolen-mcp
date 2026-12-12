@@ -179,11 +179,15 @@ namespace ProbablyStolenMcpBridge
     {
         /// <summary>
         /// Application.version of the game build the compiler-generated names in <see cref="For"/> were
-        /// last checked against (1.0.0, Steam build 26525552). The numbers in those names usually change
-        /// when the game is rebuilt, so a name can survive an update but belong to a different choice.
-        /// On any other version every name-matched callback is quoted as unknown.
+        /// last checked against. Game 1.0.0 (Steam build 26525552) reports "0.46D"; 1.0.1 reports
+        /// "1.0.1.5". The numbers in those names usually change when the game is rebuilt, so a name can
+        /// survive an update but belong to a different choice. On any other version every name-matched
+        /// callback is quoted as unknown. The match is exact.
         /// </summary>
-        internal const string VerifiedGameVersion = "1.0.0";
+        internal const string VerifiedGameVersion = "0.46D";
+
+        /// <summary>The release name of <see cref="VerifiedGameVersion"/>, for warnings.</summary>
+        internal const string VerifiedGameRelease = "1.0.0";
 
         private static string runningGameVersion;
 
