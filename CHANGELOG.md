@@ -2,13 +2,21 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
-## Unreleased
+## 0.16.0
 
-- Custom gun orders report how they pay (game 1.0.1): `gunOrderRewardKind` is `credits` or `items`, and an order paid in goods gives its credit value in `gunOrderCreditValue` instead of looking worthless at 0 credits. `gunOrderCustomerFaction` and `gunOrderFactionDeal` show a faction customer and whether its discount is accepted. Needs a rebuilt bridge.
-- `start_new_game` refuses the Custom (House Rules) difficulty added in game 1.0.1, and `get_new_game_options` marks it as not startable from the tools. The player sets up a Custom run in the game's own menu. This needs a rebuilt bridge to show `canStart`; the refusal itself works with the current server.
+Bridge: version 29 or newer, for game 1.0.1 (the Junker update). Workshop users should update the subscribed item and restart the game. For a manual install, run `npx -y probably-stolen-mcp@0.16.0 install` with the game closed.
+
+- The bridge declares game 1.0.1 in its manifest, so the game's Mods screen marks it as covering 1.0.1.5.
+- The dialogue price table is re-mapped for game 1.0.1 and trusted on version `1.0.1.5`: rent, the buyout, the mortgage down payment, weekly installments and the other priced story choices quote again. The Landlord's refusal no longer quotes the buyout price. Paying the mortgage off early quotes `mortgagePayoffAmount`, which `get_live_shop` now reports (#81).
+- `get_live_shop` reports `gameVersion` and `dialoguePricesVerified`. On a game version the price table was not checked against, choices priced by compiler-generated callback names report `priceEffect: "unknown"` and `bridgeWarnings` says so; rent and the buyout are unaffected (#80).
+- Custom gun orders report how they pay (#82): `gunOrderRewardKind` is `credits` or `items`. An order paid in goods gives `gunOrderCreditValue` and `gunOrderRewardAllowance`, lists the customer's goods in `customerOffers` with `rewardValue`, and the new destructive `take_gun_reward` tool takes the goods after delivery. A faction order names `gunOrderFaction`; `gunOrderFactionDeal` shows an accepted discount.
+- `start_new_game` refuses the Custom (House Rules) difficulty, and `get_new_game_options` reports `canStart` for each difficulty, false for Custom (#83). The difficulty rows did not carry `canStart` before.
+- `list_live_inventory` marks `important` items, which Night Eating, repossession and random theft skip, and, while the Night Eating perk is active, `nightEatingTarget` on items it can eat. `get_live_shop` reports `nightEatingActive` and `nightEatingChance`. The game has no way for the player to mark an item important, so neither do the tools (#89).
+- Junker machines (#85): `machine_action` opens, closes and inspects ruined machines, the Recycler, the Deconstructor and the Ammo Reloading Press. A ruined machine's parts are listed with `machinePart` once it has been opened, and the existing `use_item_on_item`, `use_item` and `move_item` work on them. The new destructive `dismantle_machine` tool salvages a ruined machine.
+- The gameplay guide has a corrected Start a new game section and a new Strip ruined machines section (#86).
+- Wild's Network no longer calls the obsolete `NetworkUpgrade.IsLockedInDemo` (#92).
 - The Workshop upload includes the item preview and a separate record of the game build, compiler and asset hashes. Maintainers can verify the DLL against a local rebuild.
 - The Windows setup guide links to the latest extension and connector. Bridge update messages now include the Steam Workshop recovery steps.
-- `get_live_shop` reports `gameVersion` and `dialoguePricesVerified`. On a game version the dialogue price table was not checked against, choices priced by compiler-generated callback names report `priceEffect: "unknown"` and `bridgeWarnings` says so; rent and the buyout are unaffected (#80).
 
 ## 0.15.0
 

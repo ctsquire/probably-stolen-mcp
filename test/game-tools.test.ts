@@ -39,6 +39,7 @@ const cases: Case[] = [
   ['deliver_gun_order', { ...customer, expectedPrice: 180 }, 'deliver_gun_order'],
   // An item-reward order (game 1.0.1) quotes gunOrderReward 0, which must still reach the bridge.
   ['deliver_gun_order', { ...customer, expectedPrice: 0 }, 'deliver_gun_order'],
+  ['take_gun_reward', { ...customer, offerToken, offerIds: [2, 5], expectedPrice: 140 }, 'take_gun_reward'],
   ['scratch_ticket', { shopSession, inventorySnapshot, itemId: 7 }, 'scratch_ticket', { shopSession, inventorySnapshot, itemId: 7, redeem: true }],
   ['scratch_ticket', { shopSession, inventorySnapshot, itemId: 7, redeem: false }, 'scratch_ticket'],
   ['call_next_customer', { shopSession }, 'call_next'],
@@ -106,6 +107,10 @@ const cases: Case[] = [
   ['afterhours_action', { shopSession, action: 'visit_commissary' }, 'visit_commissary', { shopSession }],
   ['afterhours_action', { shopSession, action: 'return_to_shop', leaveGroundCount: 2 }, 'return_to_shop', { shopSession, leaveGroundCount: 2 }],
   ['fish_tank_action', { shopSession, inventorySnapshot, itemId: 1, action: 'open' }, 'open_fish_tank', { shopSession, inventorySnapshot, itemId: 1 }],
+  ['machine_action', { shopSession, inventorySnapshot, itemId: 6, action: 'open' }, 'open_machine', { shopSession, inventorySnapshot, itemId: 6 }],
+  ['machine_action', { shopSession, inventorySnapshot, itemId: 6, action: 'inspect' }, 'inspect_machine', { shopSession, inventorySnapshot, itemId: 6 }],
+  ['dismantle_machine', { shopSession, inventorySnapshot, itemId: 2, targetItemId: 6 }, 'dismantle_machine', { shopSession, inventorySnapshot, itemId: 2, targetItemId: 6, acceptLoss: false }],
+  ['dismantle_machine', { shopSession, inventorySnapshot, itemId: 2, targetItemId: 6, acceptLoss: true }, 'dismantle_machine'],
   ['set_game_status', { shopSession, text: '  Checking the tanks.  ' }, 'set_game_status', { shopSession, statusText: 'Checking the tanks.', statusSeconds: 25 }],
   ['report_current_customer', customer, 'report_customer'],
   ['report_current_customer', { ...customer, reason: 'stolen_goods' }, 'report_customer', { ...customer, reportReason: 'stolen_goods' }],
@@ -197,6 +202,12 @@ describe('game tools', () => {
     }
   });
 
+  it('rejects an empty reward pick and dismantling through machine_action', () => {
+    const parse = (name: string, args: Record<string, unknown>): boolean => z.object(tool(name).inputSchema).safeParse(args).success;
+    assert.equal(parse('take_gun_reward', { ...customer, offerToken, offerIds: [], expectedPrice: 0 }), false);
+    assert.equal(parse('machine_action', { shopSession, inventorySnapshot, itemId: 6, action: 'dismantle' }), false);
+  });
+
   it('marks read-only and destructive tools for clients', () => {
     assert.equal(tool('get_live_shop').annotations.readOnlyHint, true);
     assert.equal(tool('list_live_inventory').annotations.readOnlyHint, true);
@@ -204,7 +215,7 @@ describe('game tools', () => {
     assert.equal(tool('list_save_slots').annotations.readOnlyHint, true);
     assert.equal(tool('get_new_game_options').annotations.readOnlyHint, true);
     assert.throws(() => tool('shop_day_action').plan({ shopSession, action: 'sleep' }));
-    for (const name of ['end_day', 'quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket', 'bargain', 'buy_property', 'complete_trade', 'commissary_action', 'wild_network_action']) {
+    for (const name of ['end_day', 'quit_game', 'dismiss_current_customer', 'shotgun_action', 'report_current_customer', 'use_item_on_item', 'scratch_ticket', 'bargain', 'buy_property', 'complete_trade', 'commissary_action', 'wild_network_action', 'take_gun_reward', 'dismantle_machine']) {
       assert.equal(tool(name).annotations.destructiveHint, true, name);
     }
   });

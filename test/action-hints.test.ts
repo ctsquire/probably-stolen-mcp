@@ -89,13 +89,21 @@ describe('live action hints', () => {
 
     const items = reason({ gunOrderRewardKind: 'items', gunOrderReward: 0, gunOrderCreditValue: 240 });
     assert.match(items, /pays in goods, not credits/);
-    assert.match(items, /gunOrderCreditValue/);
+    assert.match(items, /gunOrderRewardAllowance/);
+    assert.match(items, /take_gun_reward/);
     assert.match(items, /Pass gunOrderReward \(0\) as expectedPrice/);
     assert.doesNotMatch(credits, /goods/);
 
     assert.match(reason({ gunOrderRewardKind: 'credits', gunOrderFactionDeal: true }), /faction discount is accepted/);
     assert.match(reason({ gunOrderRewardKind: 'items', gunOrderFactionDeal: true }), /goods.*faction discount/s);
     assert.doesNotMatch(reason({ gunOrderRewardKind: 'credits', gunOrderFactionDeal: false }), /faction/);
+  });
+
+  it('points to take_gun_reward while a goods reward is being picked', () => {
+    const tools = (fields: Record<string, unknown>): string[] =>
+      actionHints('get_live_shop', { ok: true, hasCustomer: true, ...fields }).map(hint => hint.tool);
+    assert.ok(tools({ gunRewardPickOpen: true, gunRewardLeft: 120 }).includes('take_gun_reward'));
+    assert.ok(!tools({ gunRewardPickOpen: false }).includes('take_gun_reward'));
   });
 
   it('waits for travel and explains what to do with outing ground items before returning', () => {

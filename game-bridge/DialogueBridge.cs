@@ -44,6 +44,8 @@ namespace ProbablyStolenMcpBridge
             reply.mortgageActive = store.isPayingMortgage;
             reply.mortgagePaymentsLeft = store.isPayingMortgage ? store.mortgageWeekLeft : 0;
             reply.mortgagePayment = store.isPayingMortgage ? store.mortgageWeeklyPayment : 0;
+            // Game 1.0.1: the loan shark's weekly visit can settle every remaining week at once.
+            reply.mortgagePayoffAmount = store.isPayingMortgage ? store.GetMortgagePayoffAmount() : 0;
             reply.canPayRentNow = false;
             reply.canBuyProperty = false;
 
@@ -179,15 +181,15 @@ namespace ProbablyStolenMcpBridge
     {
         /// <summary>
         /// Application.version of the game build the compiler-generated names in <see cref="For"/> were
-        /// last checked against. Game 1.0.0 (Steam build 26525552) reports "0.46D"; 1.0.1 reports
-        /// "1.0.1.5". The numbers in those names usually change when the game is rebuilt, so a name can
-        /// survive an update but belong to a different choice. On any other version every name-matched
-        /// callback is quoted as unknown. The match is exact.
+        /// last checked against: game 1.0.1 (Steam build 27316719), which reports "1.0.1.5". Game 1.0.0
+        /// reported "0.46D". The numbers in those names usually change when the game is rebuilt, so a
+        /// name can survive an update but belong to a different choice. On any other version every
+        /// name-matched callback is quoted as unknown. The match is exact.
         /// </summary>
-        internal const string VerifiedGameVersion = "0.46D";
+        internal const string VerifiedGameVersion = "1.0.1.5";
 
         /// <summary>The release name of <see cref="VerifiedGameVersion"/>, for warnings.</summary>
-        internal const string VerifiedGameRelease = "1.0.0";
+        internal const string VerifiedGameRelease = "1.0.1";
 
         private static string runningGameVersion;
 
@@ -255,23 +257,26 @@ namespace ProbablyStolenMcpBridge
             if (actionName == "buyout choice") return Pay(store.GetStoreBuyPrice(false));
             if (action == null) return None();
             // The cases below match callbacks by method name, mostly compiler-generated. On an unchecked
-            // game build a name may now belong to a different choice (1.0.1 adds a mortgage payoff to
-            // the loan shark's collection), so none of them is trusted there.
+            // game build a name may now belong to a different choice, so none of them is trusted there.
+            // Each 1.0.1 name was checked by the game members its body calls: a choice's own callback
+            // often builds the lines that follow and puts the payment on one of them, so both are listed.
             if (!NamesVerified) return Unreadable();
             object target = action.Target;
             switch (action.Method.Name)
             {
-                case "<CreateLandlordClient>b__1": return Pay(store.GetRentValue());
-                case "<CreateLandlordClient>b__3": return Pay(store.GetStoreBuyPrice(false));
-                case "<CreateLoanShark2>b__2":
-                case "<CreateLoanShark2>b__70_6": return Pay(store.GetMortgageDownPayment());
-                case "<CreateLoanSharkCollect>b__1":
-                case "<CreateLoanSharkCollect>b__71_5":
-                case "<CreateLoanSharkCollect>b__71_8": return Pay(store.mortgageWeeklyPayment);
+                case "<CreateLandlordClient>b__1": return Pay(store.GetRentValue()); // OnRentPaid
+                case "<CreateLandlordClient>b__4": return Pay(store.GetStoreBuyPrice(false)); // BuyOutStore
+                case "<CreateLoanShark2>b__2": // yes: builds the line that takes the mortgage
+                case "<CreateLoanShark2>b__78_6": return Pay(store.GetMortgageDownPayment()); // TakeMortgage
+                case "<CreateLoanSharkCollect>b__5": // pay this week: builds the payment line
+                case "<CreateLoanSharkCollect>b__79_11": // PayWeeklyMortgage, last week
+                case "<CreateLoanSharkCollect>b__79_12": return Pay(store.mortgageWeeklyPayment); // PayWeeklyMortgage
+                case "<CreateLoanSharkCollect>b__7": // pay it all off: builds the payoff line
+                case "<CreateLoanSharkCollect>b__79_14": return Pay(store.GetMortgagePayoffAmount()); // PayOffMortgage
                 case "<CreateBusinessPermit>b__8": return Pay(PlayerStore.GetBusinessPermitPrice());
                 case "<GraftFineDialogue>b__5_0": return store.secData == null ? Unreadable() : Pay(store.secData.GetFineValue());
                 case "<GraftFineDialogue>b__5_1": return GraftRefusal(store);
-                case "<CreateBlackmailer>b__17_0": return Pay(StoreClientListSpec.GetBlackmailCost());
+                case "<CreateBlackmailer>b__45_0": return Pay(StoreClientListSpec.GetBlackmailCost());
                 case "<CreateStoryAppraisalBoard>b__29_0":
                 case "<CreateStoryAppraisalBoard2>b__30_0": return Pay(store.GetAppraisalJoinCost());
                 case "<CreatePromotionOffer>b__0":
@@ -300,6 +305,7 @@ namespace ProbablyStolenMcpBridge
                 case "<CreateRadioactiveWasteCustomer>b__24_2": return NuclearWaste(store, 3);
                 case "<CreateRadioactiveWasteCustomer>b__24_3": return NuclearWaste(store, 5);
                 case "PayReward": return Receive(750);
+                case "<CreateOperativeIntro>b__1": return Receive(750);
                 case "<OnCustomerReported>b__0": return ReportReward(target);
                 case "<OnCustomerReported>b__1": return store.playerCash >= 100 ? Pay(50) : None();
                 case "<BuildNextWeekChain>g__PayOut|0": return Receive(CartelStipend());

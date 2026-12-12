@@ -2,10 +2,6 @@
 
 How each part of the game maps onto the tools and the fields `get_live_shop` reports. See [tools.md](tools.md) for the full tool list.
 
-## Start a new game
-
-Read `get_new_game_options` first. Each difficulty has `canStart`. The Custom (House Rules) difficulty is not startable from the tools, because the player sets its rules on the game’s own settings screen and a Custom run may earn no achievements. If the player wants one, ask them to set it up in the game’s menu. The Junker start appears in the scenario list like the others.
-
 ## Scavenge after closing
 
 1. Close the shop and check `canVisitDumpingGround` in `get_live_shop`. Pick an item marked `canBeOutingBackpack` with `select_outing_backpack` if you want more carrying space.
@@ -32,15 +28,16 @@ When a customer's `customerIntent` is `GUNSMITH`, `get_live_shop` shows the orde
 Since game 1.0.1 an order can pay in two ways, shown in `gunOrderRewardKind`:
 
 - `credits`: the customer pays `gunOrderReward` credits when the gun is handed over.
-- `items`: the customer pays in goods instead of credits. `gunOrderReward` is then 0, which does not mean the order is worthless: `gunOrderCreditValue` is what the order would have paid in credits, as a guide to what the goods are worth. Nothing is paid in credits. The bridge does not yet name the goods; check the order on the game screen.
+- `items`: the customer pays in goods instead of credits. `gunOrderReward` is then 0, which does not mean the order is worthless. `gunOrderCreditValue` is what it would have paid in credits, and `gunOrderRewardAllowance` (115% of that) is how many credits' worth of the customer's goods you may take. The goods are laid out on the counter and listed in `customerOffers`, each with its `rewardValue`.
 
-`gunOrderReward` and `gunOrderCreditValue` are only filled once the order is accepted and a gun is ready to hand over.
+`gunOrderReward`, `gunOrderCreditValue` and `gunOrderRewardAllowance` are only filled once the order is accepted and a gun is ready to hand over.
 
-Some orders come from a faction. `gunOrderCustomerFaction` is the customer's faction (empty if they have none), and `gunOrderFactionDeal` is true when the faction discount has been accepted. With the discount accepted, `gunOrderBaseReward` and `gunOrderReward` are already the discounted amounts.
+A faction order names its faction in `gunOrderFaction`. `gunOrderFactionDeal` is true when the faction discount has been accepted, and the credit amounts are then already discounted.
 
 1. For a `spec` or `best` order, pick a gun, fit mods with `fit_gun_mod`, and move the gun to the **Back counter** (the scale). For a `service` order, advance the greeting so the customer's gun appears on the counter, then fit mods to it; the customer pays for the parts.
 2. When `canDeliverGunOrder` is true, call `deliver_gun_order` with the current customer token and `gunOrderReward` (0 for an order paid in goods).
-3. Read the live shop again: the customer may stay to buy ammunition, a melee weapon, or munitions within a stated budget.
+3. For an order paid in goods, `gunRewardPickOpen` is now true and `gunRewardLeft` says how many credits' worth you may still take. Call `take_gun_reward` with the `offerIds` you want and the sum of their `rewardValue` as `expectedPrice`. You can take goods in several calls. Anything not taken is lost when you dismiss the customer.
+4. Read the live shop again: the customer may stay to buy ammunition, a melee weapon, or munitions within a stated budget.
 
 ## Sell or buy several items at once
 
@@ -82,7 +79,7 @@ For a suspected Aug, equip the unlocked shotgun with `shotgun_action` and the cu
 
 ## Handle visitors and rent day
 
-Read `dialogueChannel`, `dialogueLine`, and `dialogueChoices` in `get_live_shop`. Use `dialogue_action` with the current `dialogueToken` to advance a counter or phone line or choose a displayed response. A choice that moves credits has `price` and `priceEffect` (`pay` or `receive`); pass that `price` as `expectedPrice`. The price covers the whole branch, including a charge on a later line's start or end action. Refusing the rent does not move credits and has no price. Accepting the mortgage quotes the down payment, and a weekly installment quotes the current payment. Select choices with `priceEffect: unknown` in the game after checking the dialogue. When `dialoguePricesVerified` is false (the game was updated since the bridge's price table was checked), every priced story choice reports `unknown`; rent and the buyout still quote. A positive `expectedPrice` is refused when the choice currently moves no credits. A nuclear-waste offer quotes 100 credits for each item the front counter can hold. If a seller has several items, use the current offer token and item ID to select one on the scale, then read its negotiated price and `negotiatedTradeToken` before buying. Pass the token as `tradeToken`.
+Read `dialogueChannel`, `dialogueLine`, and `dialogueChoices` in `get_live_shop`. Use `dialogue_action` with the current `dialogueToken` to advance a counter or phone line or choose a displayed response. A choice that moves credits has `price` and `priceEffect` (`pay` or `receive`); pass that `price` as `expectedPrice`. The price covers the whole branch, including a charge on a later line's start or end action. Refusing the rent does not move credits and has no price. Accepting the mortgage quotes the down payment, a weekly installment quotes the current payment, and paying the mortgage off early (game 1.0.1) quotes `mortgagePayoffAmount`, every remaining week at once. Select choices with `priceEffect: unknown` in the game after checking the dialogue. When `dialoguePricesVerified` is false (the game was updated since the bridge's price table was checked), every priced story choice reports `unknown`; rent and the buyout still quote. A positive `expectedPrice` is refused when the choice currently moves no credits. A nuclear-waste offer quotes 100 credits for each item the front counter can hold. If a seller has several items, use the current offer token and item ID to select one on the scale, then read its negotiated price and `negotiatedTradeToken` before buying. Pass the token as `tradeToken`.
 
 `rentAmount`, `daysUntilRent`, and mortgage status come from the loaded save. On a rent visit, advance the Landlord’s dialogue until `canPayRentNow` or `canBuyProperty` is true. Send the exact amount shown in `get_live_shop`. For a Loan Shark visit, use the responses the game displays. A buyout is complete when the game sets `propertyPaid`.
 
@@ -92,17 +89,28 @@ Use `phone_action` to list answering contacts and dial a number. After calling J
 
 Only start a new game when the player asks for gameplay. Call `get_new_game_options` first. It lists the starting scenarios (each with `canStart`), the difficulties, and the starting perks with their point costs, extra slots and incompatibilities. Use those IDs in `start_new_game`. Perks cost points and the total must be 3 or fewer. `perksAllowed` is false until the player has finished a first run, so start without perks until it is true. Then poll `get_live_shop` until a shop loads. A new game uses a fresh save slot and leaves existing saves alone.
 
-**Scenarios.** Read the name and `canStart` for each in `get_new_game_options`; do not start one that cannot start yet. The default is `apprentice` (Generalist), the standard start. `fence` is another start. <!-- verify in game: scenario IDs and names, including fence -->  The Junker start (game 1.0.1) is built around ruined machines, the Deconstructor and a Scavenger who sells ruined machines. <!-- verify in game: Junker scenario ID, its one-line description and its starting stock -->
+**Scenarios.** Read the name and `canStart` for each in `get_new_game_options`, and do not start one that cannot start yet. On game 1.0.1 the startable scenarios are `apprentice` (Apprentice, the recommended start), `water_merchant`, `fence`, `junker`, `rock_bottom`, `hydroponic_farmer`, `gunsmith`, `chemist`, `rat_wrangler` and `aquafarmer`; `organ_trader` and `street_food_vendor` are marked Work In Progress and cannot start. Some starts, such as `fence` and `gunsmith`, skip the intro (`skipsIntro`). The Junker start (`junker`) opens with a Small Ruined Machine, a Screwdriver, a Plasma Cutter, a Wire Cutter, a Scav Scanner and a small backpack; see [Strip ruined machines](#strip-ruined-machines).
 
-**Difficulty.** Use `normal` unless the player picks another. The Custom difficulty ("House Rules", id `custom`) has rules the player sets on the game's own settings screen, so `start_new_game` refuses it. Ask the player to set up a Custom run in the game's menu themselves. A Custom run counts as the hardest standard difficulty its rules match, or as off the ladder with no achievements when they match none.
+**Difficulty.** Use `normal` (Mark Up) unless the player picks another. Each difficulty has `canStart`. The Custom difficulty ("House Rules", id `custom`) has rules the player sets on the game's own settings screen, so its `canStart` is false and `start_new_game` refuses it. Ask the player to set up a Custom run in the game's menu themselves.
 
-**Perks that change day-to-day play.** Take each perk's cost, extra slots and incompatibilities from `get_new_game_options`, and read the active perks in `get_shop_report`. The effects below come from the 1.0.1 API notes; check anything marked in the source against the game's own text.
+**Perks that change day-to-day play.** Take each perk's cost, extra slots and incompatibilities from `get_new_game_options`, and read the active perks in `get_shop_report`. The descriptions below are the game's own.
 
-- **Night Eating.** During the night it eats one unit of any owned item that has calories. That can be stock you meant to sell. The game keeps items tagged important safe, but no tool can mark an item important, so you cannot protect stock. Before sleeping, sell or move food you want to keep, and expect the Nightly Report to show something eaten. <!-- verify in game: what Night Eating's text says it eats, whether it eats the cheapest or a random item, and whether it can eat the last unit of a stack -->
-- **Supplier Connection.** Supplier introductions unlock silently at the start, with no unlock message. Read what is available (the Network and `phone_action`) instead of waiting to be told. <!-- verify in game: which suppliers it introduces and whether any cost or condition applies -->
-- **Specialist.** Network upgrades for other professions cost more, and two upgrades exist only in Specialist runs and stay hidden otherwise. Check prices with `wild_network_action` before buying. <!-- verify in game: how much dearer other professions' upgrades are, which professions and what the two Specialist-only upgrades do -->
-- **Specialist with Sawyer's Crew.** The two perks can now be taken together. That start has the Underground Exchange open, with its directive in the inventory. Read the Exchange offers in `get_shop_report` from day one. <!-- verify in game: the perk point costs of the pair and what Sawyer's Crew gives on its own -->
-- **Secret Stash.** The 1.0.1 API notes only name the perk. They say items kept in the Dumping Ground stash are in none of the store's item lists, so `list_live_inventory` may not show stock kept there. Count stock before and after sleeping and do not assume it is gone. <!-- verify in game: what Secret Stash does, whether it is the Dumping Ground stash, how items get in and whether a tool can reach them -->
+- **Night Eating** (`night_eating`, gives a point back). Some nights you eat one unit of an owned item that has calories, including food you meant to sell, in the shop or in a hidden stash. The game picks at random, weighted by how many units each item has, and it can eat the last unit of a stack. It never eats items marked important (`important` in `list_live_inventory`), animals, items locked inside a container, or ZeroChew. The player cannot mark items important. While the perk is active, `list_live_inventory` sets `nightEatingTarget` on every item it could eat, and `get_live_shop` reports `nightEatingChance`, the percent chance tonight; it starts at 0, rises each night and drops by the calories of whatever is eaten. Taking a ZeroChew Tab lowers it. Before sleeping, sell food you want to keep or accept the risk, and expect the Nightly Report to name anything eaten.
+- **Supplier Connection** (`supplier_connection`). Every supplier from Joe Wild starts unlocked, with no free samples, and every order arrives a day sooner. A next-day order only arrives the same day if it is placed before you open the shutter. Read what is available instead of waiting for an introduction.
+- **Specialist** (`specialist`, 3 extra perk slots, incompatible with Working Pipes). Starts with an Out of Stock Neon Sign. In Wild's Network the first upgrade from another profession costs 200% of its price and the rest of that profession's upgrades cost the normal price; the next profession's first upgrade costs 300%, then 400%, and so on. Joining the Appraiser Board costs 300% of the fee, except for the Apprentice and Rock Bottom. Check prices with `wild_network_action` before buying.
+- **Sawyer's Crew** (`sawyer_crew`). The Underground Exchange is open from the start, Janitorial Service is free unless the store is vandalised, and vandalism clean-up costs much less. Read the Exchange offers in `get_shop_report` from day one.
+- **Secret Stash** (`secret_stash`). Starts with a Mini Smuggler's Bay.
+
+## Strip ruined machines
+
+Game 1.0.1 adds ruined machines, the Recycler, the Deconstructor and the Ammo Reloading Press. Their grids are ordinary containers, so the existing tools do most of the work:
+
+1. **Open the machine first.** A ruined machine only creates its parts the first time its window opens. Call `machine_action` with `open`, then `list_live_inventory`: its external, internal and cache grids now hold the parts, each with `machinePart` saying what holds it in place, and `details` with the game's hint ("Remove with a Plasma Cutter", "Double-click to pry it off").
+2. **Work on parts.** Use a tool on a part with `use_item_on_item`: the Screwdriver on screws, the Wire Cutter on wires, the Plasma Cutter on structural panels. Use a part by itself with `use_item`, which is how the game's double-click pries off an access panel and opens the internal section. Salvage lands in the shop inventory. The game warns that cutting a live (`powered`) wire sets off its anti-tamper unless that cut is what kills the power, so cut unpowered wires or the wire feeding the power first, and read `machinePart` before each cut.
+3. **Take the loot.** Move loose items such as Electronic Parts or an Energy Cell out of the machine with `move_item`. Stuck modules need a Module Extractor.
+4. **Dismantle what is left.** `machine_action` with `inspect` says whether a section is still sealed, what the contents are worth and what dismantling yields. `dismantle_machine` destroys the machine for that salvage. It refuses when a section is still sealed or the contents are worth 50 credits or more, unless you pass `acceptLoss`.
+
+The Recycler, the Deconstructor and the Ammo Reloading Press work overnight. Load their input grids, battery slot and module bay with `move_item`, empty their output grids the same way, and read their capacity, yield, progress and power with `machine_action` `inspect`. The Retired Junker customer sells the Recycler and the Deconstructor.
 
 ## End a run
 

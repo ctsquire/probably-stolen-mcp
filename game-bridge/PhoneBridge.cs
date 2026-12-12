@@ -117,7 +117,7 @@ namespace ProbablyStolenMcpBridge
 
         private static bool IsShownUpgrade(string id, NetworkUpgrade upgrade)
         {
-            return upgrade != null && !NetworkUpgrade.IsHiddenForRun(id) && !NetworkUpgrade.IsLockedInDemo(id);
+            return upgrade != null && !NetworkUpgrade.IsHiddenForRun(id);
         }
 
         private static bool CanPurchase(NetworkUpgrade upgrade, PlayerStore store)

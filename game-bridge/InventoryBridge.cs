@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ProbablyStolenMcpBridge
 {
-    internal sealed class InventoryBridge
+    internal sealed partial class InventoryBridge
     {
         private const int MaxListedContainers = 150;
         private InventorySnapshot snapshot;
@@ -30,6 +30,7 @@ namespace ProbablyStolenMcpBridge
             var containers = new List<InventoryContainer>();
             var includedContainers = new HashSet<int>();
             int matches = 0;
+            bool nightEating = StartingPerk.IsNightEating();
             foreach (var entry in inventory.Items)
             {
                 if (!Matches(entry.Name, request.query) && !Matches(entry.Item.identifier, request.query) &&
@@ -45,7 +46,12 @@ namespace ProbablyStolenMcpBridge
                     canMove = CanMoveItem(entry.Item),
                     canBeOutingBackpack = reply.outingLocation.Length == 0 && entry.Item.IsTag("BACKPACK_TAG") && CanMoveItem(entry.Item),
                     details = ItemKnowledgeBridge.Tooltip(entry.Item),
-                    inspectable = ItemKnowledgeBridge.IsInspectable(entry.Item)
+                    inspectable = ItemKnowledgeBridge.IsInspectable(entry.Item),
+                    important = entry.Item.IsTag("IMPORTANT_TAG"),
+                    // The game's own test: an owned item with calories that is not important, an animal,
+                    // locked inside a container or ZeroChew. Only reported while the perk is active.
+                    nightEatingTarget = nightEating && StartingPerkContent.GetNightEatingKcal(entry.Item) > 0,
+                    machinePart = RuinedPartState(entry.Item)
                 });
                 IncludeContainer(entry.Container, includedContainers, containers);
             }
@@ -465,14 +471,43 @@ namespace ProbablyStolenMcpBridge
                 }
                 var container = new GridEntry(snapshot.Grids.Count + 1, name, grid, owner == null);
                 snapshot.Grids.Add(container);
+                // Game 1.0.1: the parts and cache of an owned ruined machine are not tagged as owned, but the
+                // player works on them with tools, so they are listed with the machine's grids.
+                bool ruined = IsRuinedMachine(owner);
                 foreach (var item in grid.childItems)
                 {
                     if (item == null || item.unitCount <= 0) continue;
-                    if (!GunHelper.IsServiceGun(item) &&
+                    if (!GunHelper.IsServiceGun(item) && !ruined &&
                         (!GeneralHelper.IsItemOwned(item) || GeneralHelper.IsInsideNonOwnedContainer(item))) continue;
                     snapshot.Items.Add(new ItemEntry(snapshot.Items.Count + 1, container, item));
                 }
             }
+        }
+
+        private static bool IsRuinedMachine(GameItem item)
+        {
+            return item != null && item.identifier != null && item.identifier.StartsWith("ruined_machine_", StringComparison.Ordinal);
+        }
+
+        /// <summary>What state a ruined machine's part is in, in the game's own terms; empty for other items.</summary>
+        internal static string RuinedPartState(GameItem item)
+        {
+            if (item == null || !item.IsTag(RuinedMachineHelper.RUINED_COMPONENT_TAG)) return "";
+            if (RuinedMachineHelper.IsRemoved(item)) return "removed";
+            var states = new List<string>();
+            if (RuinedMachineHelper.IsInstalledScrew(item)) states.Add("screws in place (use a Screwdriver)");
+            if (RuinedMachineHelper.IsLockedSwiper(item)) states.Add("card swiper locked (needs its keycard)");
+            if (RuinedMachineHelper.IsAntiTamperArmed(item))
+                states.Add(RuinedMachineHelper.IsAntiTamperPowered(item) ? "anti-tamper armed and powered" : "anti-tamper armed");
+            if (RuinedMachineHelper.IsClampEngaged(item)) states.Add("clamp engaged");
+            if (item.IsTag(RuinedMachineHelper.RUINED_WIRE_TAG)) states.Add("wire, " + RuinedMachineHelper.GetWireLinks(item) + " links");
+            if (RuinedMachineHelper.IsReceivingPower(item)) states.Add("powered");
+            if (RuinedMachineHelper.IsFrozenInPlace(item) || RuinedMachineHelper.IsPinnedInPlace(item))
+            {
+                string why = RuinedMachineHelper.DescribeFreeze(item);
+                states.Add(string.IsNullOrEmpty(why) ? "held in place" : "held in place by " + why);
+            }
+            return states.Count == 0 ? "free to work on" : string.Join("; ", states.ToArray());
         }
 
         private static bool CanMoveItem(GameItem item)
@@ -583,5 +618,8 @@ namespace ProbablyStolenMcpBridge
         public bool canBeOutingBackpack;
         public string details;
         public bool inspectable;
+        public bool important;
+        public bool nightEatingTarget;
+        public string machinePart;
     }
 }
