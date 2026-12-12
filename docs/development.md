@@ -78,7 +78,7 @@ The upload uses the maintainer's own Steam account, which owns the item, through
 
 **Keeping the token safe.** `STEAM_CONFIG_VDF` lets whoever holds it act as that Steam account until it is revoked, so it is fenced in several ways:
 
-- Only `v*` tags can use the environment (its deployment rule), and a required reviewer must approve each upload, so no branch, pull request or manual run can read the secrets.
+- Only `v*` tags can use the environment (its deployment rule), so no branch, pull request or manual run can read the secrets. Pushing a `v*` tag is the decision to publish, so the environment has no separate approval step.
 - A tag ruleset lets only the maintainer create, move or delete `v*` tags.
 - The `workshop` job has no repository permissions and runs no repository or dependency code. The archive and the upload file come from jobs that did run npm dependencies, so the job does not trust them: a tampered archive or an upload file pointed at another folder (for example, SteamCMD's own sign-in folder) is refused before the secrets are used. Only the upload step receives the secrets. It writes the token to SteamCMD's folder on the throwaway runner, deletes that folder after the upload even if the upload fails, and never prints either secret. GitHub masks secret values in logs as a second guard.
 - The dry run (below) never uses the environment.
