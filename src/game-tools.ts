@@ -52,11 +52,13 @@ const readOnly: ToolAnnotations = { readOnlyHint: true, openWorldHint: false };
 const action: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const destructive: ToolAnnotations = { ...action, destructiveHint: true };
 
+const customDifficultyMessage = 'The custom difficulty (House Rules) cannot be started with this tool, because its rules are set on the game\'s own settings screen. Ask the player to set up a Custom run in the game\'s menu, or choose another difficulty from get_new_game_options.';
+
 export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_live_shop',
     title: 'Read the live Probably Stolen shop',
-    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers with their price and tooltip details, the item being negotiated (negotiatedItemDetails, negotiatedItemFeatures with tablet claims and notebook discoveries, canWeighItem), the open close-up inspection, trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders, security actions, after-hours status, the run ending (runEnded, endingId, endingReason, canContinuePlaying), and the running gameVersion with dialoguePricesVerified (true when the bridge\'s dialogue prices were checked on this game version; otherwise choices it prices by name report priceEffect unknown). While a game is starting, gameLoading is true. actionHints names relevant tools and actions for the current interaction when guidance is available.',
+    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers with their price and tooltip details, the item being negotiated (negotiatedItemDetails, negotiatedItemFeatures with tablet claims and notebook discoveries, canWeighItem), the open close-up inspection, trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders (gunOrderRewardKind says whether one pays in credits or goods), security actions, after-hours status, the run ending (runEnded, endingId, endingReason, canContinuePlaying), the mortgage payoff (mortgagePayoffAmount, the loan shark\'s pay-it-all-off price), Night Eating (nightEatingActive and nightEatingChance, the percent chance tonight), and the running gameVersion with dialoguePricesVerified (true when the bridge\'s dialogue prices were checked on this game version; otherwise choices it prices by name report priceEffect unknown). While a game is starting, gameLoading is true. actionHints names relevant tools and actions for the current interaction when guidance is available.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('status'),
@@ -74,7 +76,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'list_live_inventory',
     title: 'List owned items and containers in the live game',
-    description: 'At the shop, read inventory, the document holder (including labelers stored in the dossier), counters, display case, the vending machine and water fountain (they sell their stock overnight), the trash can (the Exchange trades through it), and owned storage. At the Dumping Ground or the Commissary, read the ground (loot or purchases), pockets, and backpack storage. Search by item name, identifier, or container. details holds the game\'s hover tooltip (value, stolen or contraband status, condition, and stats such as a gun\'s), and inspectable marks items with a close-up. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
+    description: 'At the shop, read inventory, the document holder (including labelers stored in the dossier), counters, display case, the vending machine and water fountain (they sell their stock overnight), the trash can (the Exchange trades through it), and owned storage. At the Dumping Ground or the Commissary, read the ground (loot or purchases), pockets, and backpack storage. Search by item name, identifier, or container. details holds the game\'s hover tooltip (value, stolen or contraband status, condition, and stats such as a gun\'s), inspectable marks items with a close-up, and important marks items the game protects (Night Eating, repossession and random theft skip them; the player cannot mark items). While the Night Eating perk is active, nightEatingTarget marks items it can eat overnight. machinePart describes a ruined machine\'s part. To sell to a buying customer, move the item to the Back counter (the scale) and then use complete_trade. Use the returned shopSession, inventorySnapshot, itemId, and destination containerId with move_item.',
     inputSchema: {
       query: z.string().trim().min(1).max(160).optional(),
       limit: z.int().min(1).max(100).default(35),
@@ -146,10 +148,19 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'deliver_gun_order',
     title: 'Deliver a custom gun order',
-    description: 'For a customer with a custom gun order (gunOrderActive in get_live_shop), hand over the gun on the scale (back counter) or, for a service order, the customer\'s gun on the counter. gunOrderRequirements lists mandatory and bonus stat targets with the gun\'s current values. Deliver when canDeliverGunOrder is true, passing the current customerToken and gunOrderReward as expectedPrice. Refresh afterwards: the customer may stay to buy ammo, a melee weapon, or munitions.',
+    description: 'For a customer with a custom gun order (gunOrderActive in get_live_shop), hand over the gun on the scale (back counter) or, for a service order, the customer\'s gun on the counter. gunOrderRequirements lists mandatory and bonus stat targets with the gun\'s current values. Deliver when canDeliverGunOrder is true, passing the current customerToken and gunOrderReward as expectedPrice. When gunOrderRewardKind is items, the order pays in goods instead of credits: gunOrderReward is 0 (pass 0), gunOrderCreditValue is what it would pay in credits and gunOrderRewardAllowance is how many credits\' worth of the customer\'s goods (listed in customerOffers with rewardValue) the player may take, so do not treat the order as worthless. After delivering, gunRewardPickOpen is true: pick the goods with take_gun_reward before dismissing the customer. gunOrderFaction names the faction of a faction order; gunOrderFactionDeal true means its discount is accepted and already in the credit amounts. Refresh afterwards: the customer may stay to buy ammo, a melee weapon, or munitions.',
     inputSchema: { shopSession: token, customerToken: token, expectedPrice: price },
     annotations: action,
     plan: args => send('deliver_gun_order', args),
+  }),
+
+  defineTool({
+    name: 'take_gun_reward',
+    title: 'Take goods as the reward for a delivered gun order',
+    description: 'After delivering a gun order that pays in goods (gunRewardPickOpen in get_live_shop), take some of the customer\'s goods from customerOffers. Pass the current customerToken and offerToken, the offerIds to take, and as expectedPrice the sum of their rewardValue. The total must fit within gunRewardLeft. The bridge moves them onto the scale and presses the game\'s Take button, so the goods become yours and the reward left shrinks; you can call it again for more. Goods not taken are lost when the customer is dismissed. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, customerToken: token, offerToken: token, offerIds: z.array(rowId).min(1).max(40), expectedPrice: price },
+    annotations: destructive,
+    plan: args => send('take_gun_reward', args),
   }),
 
   defineTool({
@@ -282,6 +293,24 @@ export const gameTools: GameTool[] = [
     inputSchema: { shopSession: token, inventorySnapshot: token, itemId: rowId, action: z.enum(['inspect', 'open', 'close']) },
     annotations: { ...action, idempotentHint: true },
     plan: ({ action: step, ...args }) => send(`${step}_fish_tank`, args),
+  }),
+
+  defineTool({
+    name: 'machine_action',
+    title: 'Inspect, open, or close a machine',
+    description: 'Choose an owned ruined machine, Recycler, Deconstructor or Ammo Reloading Press (game 1.0.1) from the latest list_live_inventory. Returns machineKind, machineWindowOpen and machineStatus: for a ruined machine whether a section is still sealed, what its contents are worth and what dismantling yields; for the others their nightly capacity, yield, press progress and power. A ruined machine only creates its outer parts the first time its window opens, so open it before working on it, then list the inventory again: its parts appear in its grids with machinePart describing each one. Work on parts with use_item_on_item (Screwdriver on screws, Wire Cutter on wires and so on), and load or empty any machine\'s grids with move_item. Machines work overnight.',
+    inputSchema: { shopSession: token, inventorySnapshot: token, itemId: rowId, action: z.enum(['inspect', 'open', 'close']) },
+    annotations: { ...action, idempotentHint: true },
+    plan: ({ action: step, ...args }) => send(`${step}_machine`, args),
+  }),
+
+  defineTool({
+    name: 'dismantle_machine',
+    title: 'Dismantle a ruined machine for salvage',
+    description: 'Destroy an owned ruined machine with a Plasma Cutter (or another tool the game accepts) for its salvage. Pass itemId for the tool and targetItemId for the machine from the latest list_live_inventory. Read machine_action inspect first: anything still inside is destroyed with the machine. When a section was never opened or the contents are worth 50 credits or more, the game would ask first, so the bridge refuses unless acceptLoss is true. Only call this tool when the user requests gameplay.',
+    inputSchema: { shopSession: token, inventorySnapshot: token, itemId: rowId, targetItemId: rowId, acceptLoss: z.boolean().default(false) },
+    annotations: destructive,
+    plan: args => send('dismantle_machine', args),
   }),
 
   defineTool({
@@ -610,7 +639,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_new_game_options',
     title: 'Read the new-game choices',
-    description: 'From the main menu, list starting scenarios (with canStart), difficulties, and starting perks with their point costs, extra slots, and incompatibilities. perksAllowed is false until the first run is complete.',
+    description: 'From the main menu, list starting scenarios (with canStart), difficulties (each with canStart; the Custom "House Rules" difficulty is false because the player sets its rules in the game’s own menu), and starting perks with their point costs, extra slots, and incompatibilities. perksAllowed is false until the first run is complete.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('new_game_options'),
@@ -619,7 +648,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'start_new_game',
     title: 'Start a new Probably Stolen game',
-    description: 'From the main menu, start a new game in a fresh save slot without touching existing saves. Defaults to the apprentice (Generalist) scenario on normal difficulty with no perks. Read get_new_game_options for valid scenario, difficulty, and perk IDs. Perk costs must total at most 3. Then poll get_live_shop until it reports a loaded shop. Only call this tool when the user requests gameplay.',
+    description: 'From the main menu, start a new game in a fresh save slot without touching existing saves. Defaults to the apprentice (Generalist) scenario on normal difficulty with no perks. Read get_new_game_options for valid scenario, difficulty, and perk IDs. The custom difficulty cannot be started with this tool: the player sets up a Custom run in the game’s own menu. Perk costs must total at most 3. Then poll get_live_shop until it reports a loaded shop. Only call this tool when the user requests gameplay.',
     inputSchema: {
       scenarioId: z.string().trim().min(1).max(80).default('apprentice'),
       difficultyId: z.string().trim().min(1).max(80).default('normal'),
@@ -628,9 +657,14 @@ export const gameTools: GameTool[] = [
       perkIds: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
     },
     annotations: action,
-    plan: args => new Set(args.perkIds).size === args.perkIds.length
-      ? send('new_game', args)
-      : { error: 'List each perk only once.' },
+    plan: args => {
+      if (args.difficultyId.toLowerCase() === 'custom') {
+        return { error: customDifficultyMessage };
+      }
+      return new Set(args.perkIds).size === args.perkIds.length
+        ? send('new_game', args)
+        : { error: 'List each perk only once.' };
+    },
   }),
 
   defineTool({

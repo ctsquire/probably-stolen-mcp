@@ -98,6 +98,13 @@ namespace ProbablyStolenMcpBridge
             reply.gunOrderBaseReward = 0;
             reply.gunOrderGun = "";
             reply.gunOrderGunStats = "";
+            reply.gunOrderRewardKind = "";
+            reply.gunOrderCreditValue = 0;
+            reply.gunOrderRewardAllowance = 0;
+            reply.gunOrderFactionDeal = false;
+            reply.gunOrderFaction = "";
+            reply.gunRewardPickOpen = false;
+            reply.gunRewardLeft = 0;
             var order = customer == null ? null : customer.gunOrderData;
             if (order == null || customer.clientIntent != StoreClient.ClientIntent.GUNSMITH) return;
 
@@ -112,7 +119,20 @@ namespace ProbablyStolenMcpBridge
             reply.gunOrderGunStats = Describe(gun);
             reply.gunOrderAccepted = accepted;
             reply.gunOrderReward = gun != null && accepted ? order.GetTotalReward(gun) : 0;
-            reply.canDeliverGunOrder = counterReady && accepted && gun != null && !customer.isBusinessComplete &&
+            // Game 1.0.1: an item-reward order pays in goods. GetTotalReward is then 0, GetCreditReward is
+            // what it would have paid in credits, and GetItemRewardAllowance (115% of that) is how many
+            // credits' worth of the customer's laid-out goods the player may take once the gun is handed
+            // over. A faction order carries its faction ID; with its discount accepted the credit amounts
+            // are already discounted.
+            bool itemReward = order.isItemReward;
+            reply.gunOrderRewardKind = itemReward ? "items" : "credits";
+            reply.gunOrderCreditValue = itemReward && gun != null && accepted ? order.GetCreditReward(gun) : 0;
+            reply.gunOrderRewardAllowance = itemReward && gun != null && accepted ? order.GetItemRewardAllowance(gun) : 0;
+            reply.gunOrderFactionDeal = order.HasFactionDeal();
+            reply.gunOrderFaction = order.IsFactionOrder() ? order.factionId : "";
+            reply.gunRewardPickOpen = itemReward && order.isRewardPickOpen;
+            reply.gunRewardLeft = reply.gunRewardPickOpen ? order.rewardAllowance : 0;
+            reply.canDeliverGunOrder = counterReady && accepted && gun != null && !customer.isBusinessComplete && !reply.gunRewardPickOpen &&
                 NegociationUIManager.Instance != null && !NegociationUIManager.IsTradeLocked();
 
             var rows = new List<GunOrderRow>();
@@ -149,7 +169,9 @@ namespace ProbablyStolenMcpBridge
             if (request.expectedPrice != reply.gunOrderReward)
             { reply.message = "The order reward changed. Read the live shop again."; return false; }
             NegociationUIManager.Instance.OnOfferAcceptClick();
-            reply.message = "Delivered the gun order; read the live shop for follow-up requests.";
+            reply.message = reply.gunOrderRewardKind == "items"
+                ? "Delivered the gun order, which pays in goods: pick them with take_gun_reward, up to gunRewardLeft credits' worth, then dismiss the customer."
+                : "Delivered the gun order; read the live shop for follow-up requests.";
             return true;
         }
     }

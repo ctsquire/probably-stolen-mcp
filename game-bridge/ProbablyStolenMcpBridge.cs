@@ -39,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 28;
+        private const int BridgeVersion = 29;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -310,7 +310,10 @@ namespace ProbablyStolenMcpBridge
                  .Append(",\"quantity\":").Append(N(x.quantity)).Append(",\"canMove\":").Append(x.canMove ? "true" : "false")
                  .Append(",\"canBeOutingBackpack\":").Append(x.canBeOutingBackpack ? "true" : "false")
                 .Append(",\"details\":").Append(Quote(x.details ?? ""))
-                .Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false").Append('}'));
+                .Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false")
+                .Append(",\"important\":").Append(x.important ? "true" : "false")
+                .Append(",\"nightEatingTarget\":").Append(x.nightEatingTarget ? "true" : "false")
+                .Append(",\"machinePart\":").Append(Quote(x.machinePart ?? "")).Append('}'));
             AppendRows(b, basic, "gunOrderRequirements", reply.gunOrderRequirements, (builder, x) => builder
                 .Append("{\"kind\":").Append(Quote(x.kind)).Append(",\"stat\":").Append(Quote(x.stat))
                 .Append(",\"comparison\":").Append(Quote(x.comparison)).Append(",\"value\":").Append(N(x.value))
@@ -328,7 +331,8 @@ namespace ProbablyStolenMcpBridge
                 .Append(",\"quantity\":").Append(N(x.quantity)).Append(",\"location\":").Append(Quote(x.location))
                 .Append(",\"selected\":").Append(x.selected ? "true" : "false")
                 .Append(",\"canSelect\":").Append(x.canSelect ? "true" : "false")
-                .Append(",\"price\":").Append(N(x.price)).Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false")
+                .Append(",\"price\":").Append(N(x.price)).Append(",\"rewardValue\":").Append(N(x.rewardValue))
+                .Append(",\"inspectable\":").Append(x.inspectable ? "true" : "false")
                 .Append(",\"details\":").Append(Quote(x.details ?? "")).Append('}'));
             AppendRows(b, basic, "negotiatedItemFeatures", reply.negotiatedItemFeatures, (builder, x) => builder
                 .Append("{\"featureId\":").Append(N(x.featureId)).Append(",\"section\":").Append(Quote(x.section))
@@ -372,7 +376,7 @@ namespace ProbablyStolenMcpBridge
                 .Append(",\"modded\":").Append(x.modded ? "true" : "false").Append('}'));
             AppendRows(b, basic, "difficulties", reply.difficulties, (builder, x) => builder
                 .Append("{\"difficultyId\":").Append(Quote(x.difficultyId)).Append(",\"name\":").Append(Quote(x.name))
-                .Append(",\"summary\":").Append(Quote(x.summary)).Append('}'));
+                .Append(",\"summary\":").Append(Quote(x.summary)).Append(",\"canStart\":").Append(x.canStart ? "true" : "false").Append('}'));
             AppendRows(b, basic, "perks", reply.perks, (builder, x) => builder
                 .Append("{\"perkId\":").Append(Quote(x.perkId)).Append(",\"name\":").Append(Quote(x.name))
                 .Append(",\"description\":").Append(Quote(x.description)).Append(",\"cost\":").Append(N(x.cost))
@@ -712,6 +716,9 @@ namespace ProbablyStolenMcpBridge
                     if (!dialogue.Act(request, reply, store)) return reply;
                     break;
 
+                case "take_gun_reward":
+                    if (!offers.TakeGunReward(request, reply, store)) return reply;
+                    break;
                 case "select_customer_offer":
                     if (!offers.Select(request, reply, store)) return reply;
                     inventory.Invalidate();
@@ -770,6 +777,16 @@ namespace ProbablyStolenMcpBridge
                 case "open_fish_tank":
                 case "close_fish_tank":
                     inventory.FishTankAction(request, reply, store);
+                    return reply;
+
+                case "inspect_machine":
+                case "open_machine":
+                case "close_machine":
+                    inventory.MachineAction(request, reply, store);
+                    return reply;
+
+                case "dismantle_machine":
+                    inventory.DismantleMachine(request, reply, store);
                     return reply;
 
                 case "report_customer":
@@ -836,6 +853,8 @@ namespace ProbablyStolenMcpBridge
             reply.shopSession = shopSession;
             reply.day = StoreStation.Instance == null ? 0 : StoreStation.GetDayCounter();
             reply.credits = store.GetCash();
+            reply.nightEatingActive = StartingPerk.IsNightEating();
+            reply.nightEatingChance = reply.nightEatingActive ? StartingPerkContent.GetNightEatingChance(store.nightEatingBalance) : 0;
             reply.shopState = store.storeState.ToString();
             reply.queuedCustomers = store.GetClientInQueueCount();
             reply.hasCustomer = present;
@@ -919,6 +938,8 @@ namespace ProbablyStolenMcpBridge
         public int choiceId;
         public string offerToken;
         public int offerId;
+        public int[] offerIds;
+        public bool acceptLoss;
         public long phoneNumber;
         public string upgradeId;
         public string scenarioId;
@@ -975,6 +996,9 @@ namespace ProbablyStolenMcpBridge
         public bool hasMoreItems;
         public bool hasMoreContainers;
         public string itemName;
+        public string machineKind;
+        public bool machineWindowOpen;
+        public string machineStatus;
         public string destinationName;
         public int requestedQuantity;
         public int movedQuantity;
@@ -1053,6 +1077,9 @@ namespace ProbablyStolenMcpBridge
         public bool mortgageActive;
         public int mortgagePaymentsLeft;
         public int mortgagePayment;
+        public int mortgagePayoffAmount;
+        public bool nightEatingActive;
+        public int nightEatingChance;
         public string offerToken;
         public CustomerOfferRow[] customerOffers;
         public bool gunOrderActive;
@@ -1064,6 +1091,13 @@ namespace ProbablyStolenMcpBridge
         public string gunOrderGunStats;
         public bool gunOrderAccepted;
         public int gunOrderReward;
+        public string gunOrderRewardKind;
+        public int gunOrderCreditValue;
+        public int gunOrderRewardAllowance;
+        public bool gunOrderFactionDeal;
+        public string gunOrderFaction;
+        public bool gunRewardPickOpen;
+        public int gunRewardLeft;
         public bool canDeliverGunOrder;
         public GunOrderRow[] gunOrderRequirements;
         public bool canReturnToMenu;
