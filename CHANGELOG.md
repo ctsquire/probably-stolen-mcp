@@ -2,6 +2,12 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## 0.16.1
+
+Bridge: version 31 or newer. Workshop users should update the subscribed item and restart the game.
+
+- `quit_game` works at the main menu, where there is no shop session (#93).
+
 ## 0.16.0
 
 Bridge: version 30 or newer, for game 1.0.1 (the Junker update). Workshop users should update the subscribed item and restart the game. For a manual install, run `npx -y probably-stolen-mcp@0.16.0 install` with the game closed.

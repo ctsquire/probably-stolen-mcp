@@ -688,8 +688,8 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'quit_game',
     title: 'Exit Probably Stolen',
-    description: 'Exit the running game, discarding changes since the last save. Only use if the user explicitly requests exiting or restarting; pass the current shop session.',
-    inputSchema: { shopSession: token },
+    description: 'Exit the running game, discarding changes since the last save. Only use if the user explicitly requests exiting or restarting. In a shop pass the current shop session; at the main menu (atMainMenu in get_live_shop) leave it out.',
+    inputSchema: { shopSession: token.optional() },
     annotations: destructive,
     plan: args => send('quit_game', args),
   }),

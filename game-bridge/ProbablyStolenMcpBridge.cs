@@ -39,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 30;
+        private const int BridgeVersion = 31;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -469,6 +469,14 @@ namespace ProbablyStolenMcpBridge
                 return reply;
             }
 #endif
+            // At the main menu there is no shop session, but quitting is still allowed (#93).
+            if (request.command == "quit_game" && atMainMenu)
+            {
+                StartCoroutine(QuitAfterReply());
+                reply.ok = true;
+                reply.message = "Game exit requested from the main menu.";
+                return reply;
+            }
             if (MenuBridge.Handles(request.command))
             {
                 if (mainMenu.Act(request, reply, menu, atMainMenu)) EndShopSession();
