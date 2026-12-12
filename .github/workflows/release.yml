@@ -10,9 +10,10 @@ name: Release
 # npm on the tarball `verify` packed, and only `release` can write to the repository.
 #
 # `workshop` runs last and updates Steam Workshop item 3848134342 from the Workshop archive the
-# `windows` job built and checked, with the upload file `verify` wrote. It has no repository
-# permissions, checks out and runs no repository code, and its Steam secrets live in the
-# `steam-workshop` environment, which only v* tags may use. Only the upload step sees them.
+# `windows` job built. It has no repository permissions and runs no repository or dependency code.
+# It trusts neither artifact: the archive must match the committed bridge/ hashes and preview, and
+# the upload file `verify` wrote must match a fixed layout. Its Steam secrets live in the
+# `steam-workshop` environment, which only v* tags may use, and only the upload step sees them.
 #
 # Running the workflow by hand (workflow_dispatch) is always a dry run, on any branch: it runs
 # `verify` and `windows`, skips npm and the GitHub release, and the `workshop` job checks the archive
@@ -161,6 +162,16 @@ jobs:
       run:
         shell: pwsh
     steps:
+      # Data only, at the tagged commit: the committed bridge record and the preview image. The
+      # artifacts below were made by jobs that ran dependency code, so they are checked against these.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: committed
+          persist-credentials: false
+          sparse-checkout: |
+            bridge/build-info.json
+            windows/workshop-preview.jpg
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-connect
@@ -169,24 +180,41 @@ jobs:
         with:
           name: release
           path: release
-      - name: Extract the Workshop archive and check it against build-info.json
+      - name: Check the Workshop archive against the committed bridge and preview
         run: |
           $unpacked = 'C:\workshop-upload'
           Expand-Archive windows-connect/probably-stolen-workshop.zip $unpacked
-          $record = Get-Content "$unpacked/build-info.json" -Raw | ConvertFrom-Json
+          $archived = Get-Content "$unpacked/build-info.json" -Raw | ConvertFrom-Json
+          $committed = Get-Content committed/bridge/build-info.json -Raw | ConvertFrom-Json
           $expected = [ordered]@{
-            'ProbablyStolenMcpBridge.dll' = $record.dllSha256
-            'manifest.xml' = $record.manifestSha256
-            'preview.jpg' = $record.previewSha256
+            'ProbablyStolenMcpBridge.dll' = $committed.dllSha256
+            'manifest.xml' = $committed.manifestSha256
+            'preview.jpg' = (Get-FileHash committed/windows/workshop-preview.jpg).Hash
           }
           $files = @(Get-ChildItem $unpacked -Recurse -Force -File)
           if ($files.Count -ne (1 + $expected.Count)) { throw 'Unexpected files in the Workshop archive.' }
           foreach ($name in $expected.Keys) {
             $actual = (Get-FileHash "$unpacked/content/$name").Hash
-            if ($actual -ne $expected[$name]) { throw "Workshop content differs from the release record at $name." }
-            Write-Output "$name SHA-256 $actual matches build-info.json"
+            if ($actual -ne $expected[$name]) { throw "Workshop content differs from the committed files at $name." }
+            Write-Output "$name SHA-256 $actual matches the committed files"
           }
-          Get-Content release/workshop_item.vdf
+          if ($archived.dllSha256 -ne $committed.dllSha256 -or $archived.manifestSha256 -ne $committed.manifestSha256) {
+            throw "The archive's build-info.json differs from bridge/build-info.json."
+          }
+          Write-Output "The archive's build-info.json agrees with bridge/build-info.json"
+      - name: Check the upload file
+        # Only the change note may vary, and it cannot contain a double quote, so nothing can add a
+        # key or point the upload at another folder.
+        run: |
+          $vdf = [IO.File]::ReadAllText((Resolve-Path release/workshop_item.vdf))
+          $layout = '\A"workshopitem"\n\{\n\t"appid"\t"4348910"\n\t"publishedfileid"\t"3848134342"\n' +
+            '\t"contentfolder"\t"C:/workshop-upload/content"\n\t"previewfile"\t"C:/workshop-upload/content/preview\.jpg"\n' +
+            '\t"changenote"\t"v' + [regex]::Escape($env:VERSION) + '\n[^"]*"\n\}\n\z'
+          if ($vdf -cnotmatch $layout) { throw 'release/workshop_item.vdf does not have the expected layout.' }
+          Write-Output 'Upload file has the expected layout:'
+          Write-Output $vdf
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
       - name: Install SteamCMD
         # Valve publishes no checksum for the SteamCMD bootstrapper, and it updates itself on first
         # run, so the download's SHA-256 is logged rather than pinned.
@@ -217,21 +245,24 @@ jobs:
             throw 'The steam-workshop environment needs the STEAM_USERNAME and STEAM_CONFIG_VDF secrets.'
           }
           $steamcmd = Join-Path $env:RUNNER_TEMP 'steamcmd'
-          $config = Join-Path $steamcmd 'config/config.vdf'
+          $configDir = Join-Path $steamcmd 'config'
           $vdf = (Resolve-Path release/workshop_item.vdf).Path
           try {
-            New-Item -ItemType Directory -Force (Split-Path $config) | Out-Null
-            [IO.File]::WriteAllBytes($config, [Convert]::FromBase64String($env:STEAM_CONFIG_VDF))
+            New-Item -ItemType Directory -Force $configDir | Out-Null
+            [IO.File]::WriteAllBytes((Join-Path $configDir 'config.vdf'), [Convert]::FromBase64String($env:STEAM_CONFIG_VDF))
             # No password: SteamCMD signs in with the token saved in config.vdf. NoPromptForPassword
             # makes an expired sign-in fail instead of waiting for input.
             $output = & "$steamcmd/steamcmd.exe" +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 `
               +login $env:STEAM_USERNAME +workshop_build_item $vdf +quit 2>&1 | ForEach-Object { "$_" }
           } finally {
-            Remove-Item $config -Force -ErrorAction SilentlyContinue
+            # The whole config folder: SteamCMD may write the refreshed sign-in to other files there.
+            Remove-Item $configDir -Recurse -Force -ErrorAction SilentlyContinue
           }
           $output | Out-Host
-          $failed = $output | Select-String -Pattern 'ERROR|FAILED|Login Failure|Invalid Password|Cached credentials not found'
-          if ($failed -or -not ($output | Select-String -Pattern '^\s*Success\.')) {
+          # Case-sensitive: SteamCMD reports failures as "ERROR!" or "FAILED", and success as "Success."
+          # at the end of a line such as "Committing update...Success.".
+          $failed = $output | Select-String -CaseSensitive -Pattern 'ERROR!|FAILED|Login Failure|Cached credentials not found'
+          if ($failed -or -not ($output | Select-String -CaseSensitive -Pattern 'Success\.')) {
             throw 'SteamCMD did not report a successful Workshop update. If the sign-in expired, see "Refresh the Steam sign-in" in docs/development.md.'
           }
           Write-Output 'Workshop item 3848134342 updated.'

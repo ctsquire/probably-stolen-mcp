@@ -65,7 +65,7 @@ npm authenticates the workflow through [trusted publishing](https://docs.npmjs.c
 The `workshop` job runs on Windows after the GitHub release. It uses only the `probably-stolen-workshop.zip` that the `windows` job built and checked, and rebuilds nothing:
 
 1. The `verify` job writes the upload file with `windows/workshop-vdf.ts`. It is a `workshop_build_item` file in VDF (Valve's quoted key-value text format) with app `4348910`, item `3848134342`, the content folder `C:/workshop-upload/content`, its `preview.jpg`, and a change note made from the version's CHANGELOG section. It leaves out the title and description, so the listing text is not overwritten. VDF values cannot hold a double quote, so the change note shows double quotes as single quotes.
-2. The `workshop` job extracts the archive to `C:\workshop-upload` and checks the DLL, manifest and preview against the SHA-256 hashes in `build-info.json`.
+2. The `workshop` job extracts the archive to `C:\workshop-upload` and checks the DLL and manifest against the SHA-256 hashes in the committed `bridge/build-info.json`, and the preview against the committed `windows/workshop-preview.jpg`. It also checks that the upload file has exactly the expected layout, so only the change note can differ.
 3. It installs SteamCMD (Valve's command-line Steam client) from Valve's download. Valve publishes no checksum, so the log records the download's SHA-256 instead.
 4. It restores the saved SteamCMD sign-in, runs `steamcmd +login <account> +workshop_build_item <vdf> +quit`, and deletes the sign-in file again. The job fails unless SteamCMD prints `Success.`.
 
@@ -80,7 +80,7 @@ The upload uses the maintainer's own Steam account, which owns the item, through
 
 - Only `v*` tags can use the environment (its deployment rule), and a required reviewer must approve each upload, so no branch, pull request or manual run can read the secrets.
 - A tag ruleset lets only the maintainer create, move or delete `v*` tags.
-- The `workshop` job has no repository permissions and checks out and runs no repository code. Only its upload step receives the secrets. It writes the token to SteamCMD's folder on the throwaway runner, deletes it after the upload even if the upload fails, and never prints either secret. GitHub masks secret values in logs as a second guard.
+- The `workshop` job has no repository permissions and runs no repository or dependency code. The archive and the upload file come from jobs that did run npm dependencies, so the job does not trust them: a tampered archive or an upload file pointed at another folder (for example, SteamCMD's own sign-in folder) is refused before the secrets are used. Only the upload step receives the secrets. It writes the token to SteamCMD's folder on the throwaway runner, deletes that folder after the upload even if the upload fails, and never prints either secret. GitHub masks secret values in logs as a second guard.
 - The dry run (below) never uses the environment.
 - Workflows from forks never receive secrets, and the environment rule would refuse them anyway.
 
@@ -91,7 +91,7 @@ If the token may have leaked, revoke it at once: in Steam, **Settings → Securi
 **Refresh the Steam sign-in.** The saved token eventually expires, and deauthorizing devices or changing the password revokes it. The upload then fails with a sign-in error. To refresh it, on the maintainer's PC (SteamCMD is in `%LOCALAPPDATA%\steamcmd`; download it from [Valve](https://developer.valvesoftware.com/wiki/SteamCMD) if not):
 
 1. In PowerShell, run `& "$env:LOCALAPPDATA\steamcmd\steamcmd.exe" +login <account> +quit`. Enter the password and Steam Guard code if asked, and wait for it to exit.
-2. Replace the secret straight from the file, with no clipboard: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:LOCALAPPDATA\steamcmd\config\config.vdf")) | gh secret set STEAM_CONFIG_VDF --env steam-workshop --repo ctsquire/probably-stolen-mcp`. (Or in **Settings → Environments → steam-workshop**, edit `STEAM_CONFIG_VDF` and paste the base64 text.)
+2. Replace the secret straight from the file, with no clipboard: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:LOCALAPPDATA\steamcmd\config\config.vdf")) | gh secret set STEAM_CONFIG_VDF --env steam-workshop --repo ctsquire/probably-stolen-mcp`.
 3. Re-run the failed `workshop` job from the release's workflow run.
 
 `docs/gameplay.md` ships in the package because the server serves it as resources. Keep its `## ` headings stable: they are the resource URIs.

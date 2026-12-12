@@ -6,7 +6,10 @@ on:
     paths:
       - src/**
       - bridge/**
+      - game-bridge/**
       - windows/**
+      - docs/gameplay.md
+      - LICENSE
       - test/windows-bundle.ts
       - package.json
       - package-lock.json
