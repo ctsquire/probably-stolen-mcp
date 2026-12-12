@@ -284,6 +284,13 @@ namespace ProbablyStolenMcpBridge
                 case "<SecurityDialogInspectionFine>b__0":
                 case "<SecurityDialogInspectionFine>b__2": return PayOrUnreadable(target, "fine");
                 case "<SecurityDialogInspectionLastLine>b__4": return PayOrUnreadable(target, "bribeAmount");
+                // The rest of the inspection dialogue moves no credits: b__0 builds the bribe offer, b__3 starts the
+                // inspection (a fine comes later as its own priced dialogue), and the b__22_ lambdas are empty.
+                case "<SecurityDialogInspectionLastLine>b__0":
+                case "<SecurityDialogInspectionLastLine>b__3":
+                case "<SecurityDialogInspectionLastLine>b__22_1":
+                case "<SecurityDialogInspectionLastLine>b__22_2":
+                case "<SecurityDialogInspectionLastLine>b__22_5": return None();
                 case "<CreateRevealDialogue>b__3": return PayOrUnreadable(target, "remaining");
                 case "<CreateChemicalFeedbackClient>b__0": return PayOrUnreadable(target, "refundAmount");
                 case "<CreateEleanorBailOfficer>b__2":

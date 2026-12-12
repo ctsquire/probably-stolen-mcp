@@ -683,13 +683,13 @@ namespace ProbablyStolenMcpBridge
                         return reply;
                     }
                     // PlayerStore.EndNight destroys everything left on the front counter (EmporiumEntry.ClearFrontInv),
-                    // and the game gives no warning. Seen in game 1.0.1.5: a Recycler left there was lost overnight.
+                    // and the game gives no warning. The daily newspaper, delivered there each morning, is meant to go. Seen in game 1.0.1.5: a Recycler left there was lost overnight.
                     var counter = EmporiumEntry.Instance == null ? null : EmporiumEntry.Instance.frontInvinvElement;
                     if (counter != null)
                     {
                         var owned = new List<string>();
                         foreach (var item in counter.childItems)
-                            if (item != null && item.unitCount > 0 && GeneralHelper.IsItemOwned(item)) owned.Add(item.GetDisplayName(true));
+                            if (item != null && item.unitCount > 0 && GeneralHelper.IsItemOwned(item) && !item.IsID("newspaper")) owned.Add(item.GetDisplayName(true));
                         if (owned.Count > 0)
                         {
                             reply.message = "The game destroys everything left on the front counter overnight. Move " +
