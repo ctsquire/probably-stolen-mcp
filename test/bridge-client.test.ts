@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdir, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -234,6 +234,32 @@ describe('bridge client', () => {
     }
   });
 
+  it('passes on the game version, the dialogue price check and bridge warnings', async () => {
+    const bridgeWarnings = 'The game is version 1.0.1.5, but the bridge\'s dialogue prices were checked on game 1.0.0 (version 0.46D).';
+    const game = await startFakeGame(() => ({ ok: true, gameVersion: '1.0.1.5', dialoguePricesVerified: false, bridgeWarnings }));
+    try {
+      const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+      const reply = await client.send('status', {});
+      assert.equal(reply.gameVersion, '1.0.1.5');
+      assert.equal(reply.dialoguePricesVerified, false);
+      assert.equal(reply.bridgeWarnings, bridgeWarnings);
+    } finally {
+      await game.stop();
+    }
+  });
+
+  for (const [field, value] of [['gameVersion', 101], ['dialoguePricesVerified', 'yes'], ['bridgeWarnings', ['missing']]] as const) {
+    it(`rejects a reply whose ${field} has the wrong type`, async () => {
+      const game = await startFakeGame(() => ({ ok: true, [field]: value }));
+      try {
+        const client = createBridgeClient({ directory: game.directory, pollMs: 5 });
+        await assert.rejects(client.send('status', {}), /does not understand/);
+      } finally {
+        await game.stop();
+      }
+    });
+  }
+
   it('asks for a restart when the game runs an older bridge', async () => {
     const game = await startFakeGame(() => ({ ok: false, message: 'Unknown game action.' }));
     try {
@@ -326,5 +352,32 @@ describe('bridge client', () => {
     } finally {
       await game.stop();
     }
+  });
+});
+
+describe('game version contract with the C# bridge', () => {
+  const bridgeSource = (name: string): Promise<string> => readFile(new URL(`../game-bridge/${name}`, import.meta.url), 'utf8');
+
+  it('declares the reply fields the server types, with the same types', async () => {
+    const csharp = await bridgeSource('ProbablyStolenMcpBridge.cs');
+    for (const [type, field] of [['string', 'bridgeWarnings'], ['string', 'gameVersion'], ['bool', 'dialoguePricesVerified']] as const) {
+      assert.match(csharp, new RegExp(`public\\s+${type}\\s+${field}\\s*;`), `BridgeReply should declare ${type} ${field}`);
+    }
+  });
+
+  it('documents the game version the dialogue price table was checked on', async () => {
+    const verified = /VerifiedGameVersion\s*=\s*"([^"]+)"/.exec(await bridgeSource('DialogueBridge.cs'))?.[1];
+    assert.ok(verified, 'DialogueBridge.cs should declare VerifiedGameVersion');
+    const docs = await readFile(new URL('../docs/tools.md', import.meta.url), 'utf8');
+    assert.ok(docs.includes(`checked against (${verified})`), `docs/tools.md should name ${verified} as the checked version`);
+  });
+
+  it('refuses name-matched callbacks before the table when the game version is not the checked one', async () => {
+    const csharp = await bridgeSource('DialogueBridge.cs');
+    const gate = csharp.indexOf('if (!NamesVerified) return Unreadable();');
+    assert.ok(gate > 0, 'CreditQuote.For should refuse name-matched callbacks on an unchecked game version');
+    assert.ok(gate > csharp.indexOf('if (action == null) return None();'), 'a null action still moves no credits');
+    assert.ok(gate < csharp.indexOf('switch (action.Method.Name)'), 'the gate must come before the name table');
+    assert.ok(csharp.indexOf('if (actionName == "pay rent choice")') < gate, 'rent is priced without compiler-generated names');
   });
 });

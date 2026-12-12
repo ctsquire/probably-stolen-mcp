@@ -177,6 +177,77 @@ describe('MCP server', () => {
   });
 });
 
+describe('dialogue price check on the running game version', () => {
+  const dialogueToken = 'd'.repeat(32);
+  const membersWarning = 'This game version lacks BargainUIManager.markupApplied, which the bridge reads.';
+  const pricesWarning = 'The game is version 1.0.1.5, but the bridge\'s dialogue prices were checked on game 1.0.0 (version 0.46D); ' +
+    'dialogue choices it cannot price without that check report priceEffect unknown, and dialogue_action refuses them.';
+
+  async function liveShop(status: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const game = await startFakeGame(() => ({ ok: true, shopSession, dialogueToken, ...status }));
+    const server = createServer({
+      install: openInstall({ findSteam: () => Promise.resolve(undefined) }),
+      wiki,
+      bridge: createBridgeClient({ directory: game.directory, pollMs: 5 }),
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'dialogue-price-test', version: '1.0.0' });
+    try {
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      const result = await client.callTool({ name: 'get_live_shop', arguments: {} });
+      return z.record(z.string(), z.unknown()).parse(result.structuredContent);
+    } finally {
+      await client.close();
+      await game.stop();
+    }
+  }
+
+  const loanSharkChoices = [
+    { choiceId: 1, label: 'Pay this week', actionName: '', enabled: true, price: 0, priceEffect: 'unknown' },
+    { choiceId: 2, label: 'Pay off the mortgage', actionName: '', enabled: true, price: 0, priceEffect: 'unknown' },
+  ];
+
+  it('reports an unverified game version and both warnings, and offers no priced choice', async () => {
+    const shop = await liveShop({
+      gameVersion: '1.0.1.5', dialoguePricesVerified: false, bridgeWarnings: `${membersWarning} ${pricesWarning}`,
+      dialogueChoices: loanSharkChoices,
+    });
+    assert.equal(shop.gameVersion, '1.0.1.5');
+    assert.equal('dialoguePricesVerified' in shop, false, 'false is left out like every other false flag');
+    assert.equal(shop.bridgeWarnings, `${membersWarning} ${pricesWarning}`);
+    assert.deepEqual(shop.dialogueChoices, [
+      { choiceId: 1, label: 'Pay this week', enabled: true, priceEffect: 'unknown' },
+      { choiceId: 2, label: 'Pay off the mortgage', enabled: true, priceEffect: 'unknown' },
+    ]);
+    assert.equal(shop.actionHints, undefined, 'no dialogue_action hint for choices with an unknown credit effect');
+  });
+
+  it('still offers the rent payment on an unverified game version', async () => {
+    const shop = await liveShop({
+      gameVersion: '1.0.1.5', dialoguePricesVerified: false, bridgeWarnings: pricesWarning, canPayRentNow: true, rentAmount: 400,
+      dialogueChoices: [{ choiceId: 1, label: 'Pay rent', actionName: 'pay rent choice', enabled: true, price: 400, priceEffect: 'pay' }],
+    });
+    assert.equal(shop.rentAmount, 400);
+    const hints = z.array(z.object({ tool: z.string() })).parse(shop.actionHints);
+    assert.ok(hints.some(hint => hint.tool === 'pay_rent'));
+    assert.ok(hints.some(hint => hint.tool === 'dialogue_action'));
+  });
+
+  it('reports a verified game version without a warning', async () => {
+    const shop = await liveShop({ gameVersion: '0.46D', dialoguePricesVerified: true, bridgeWarnings: '' });
+    assert.equal(shop.gameVersion, '0.46D');
+    assert.equal(shop.dialoguePricesVerified, true);
+    assert.equal('bridgeWarnings' in shop, false);
+  });
+
+  it('tells clients where to read the game version and the price check', () => {
+    const shopTool = gameTools.find(tool => tool.name === 'get_live_shop');
+    const dialogueTool = gameTools.find(tool => tool.name === 'dialogue_action');
+    assert.match(shopTool?.description ?? '', /gameVersion.*dialoguePricesVerified/);
+    assert.match(dialogueTool?.description ?? '', /priceEffect unknown.*dialoguePricesVerified is false/);
+  });
+});
+
 describe('read-only mode', () => {
   it('reads the environment switch', () => {
     for (const value of [undefined, '', '0', 'false', 'No']) assert.equal(readOnlyFromEnvironment(value), false, String(value));

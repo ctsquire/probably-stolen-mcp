@@ -56,7 +56,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'get_live_shop',
     title: 'Read the live Probably Stolen shop',
-    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers with their price and tooltip details, the item being negotiated (negotiatedItemDetails, negotiatedItemFeatures with tablet claims and notebook discoveries, canWeighItem), the open close-up inspection, trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders, security actions, after-hours status, and the run ending (runEnded, endingId, endingReason, canContinuePlaying). While a game is starting, gameLoading is true. actionHints names relevant tools and actions for the current interaction when guidance is available.',
+    description: 'Read the running game directly through the in-game bridge. Returns current dialogue, choices, rent and mortgage status, what the customer buys (customerWants, customerRefuses, customerRestrictions, customerAttractedBy), customer offers with their price and tooltip details, the item being negotiated (negotiatedItemDetails, negotiatedItemFeatures with tablet claims and notebook discoveries, canWeighItem), the open close-up inspection, trades, bargaining options, wholesale, barter and information-dealer deals, custom gun orders, security actions, after-hours status, the run ending (runEnded, endingId, endingReason, canContinuePlaying), and the running gameVersion with dialoguePricesVerified (true when the bridge\'s dialogue prices were checked on this game version; otherwise choices it prices by name report priceEffect unknown). While a game is starting, gameLoading is true. actionHints names relevant tools and actions for the current interaction when guidance is available.',
     inputSchema: {},
     annotations: readOnly,
     plan: () => send('status'),
@@ -523,7 +523,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'dialogue_action',
     title: 'Advance a line or select a displayed response',
-    description: 'Read the current line, speaker, dialogueToken, and dialogueChoices in get_live_shop. Advance one step or select an enabled choice by choiceId. A choice with priceEffect pay or receive moves that many credits: pass its price as expectedPrice. Use the game UI for choices with priceEffect unknown. A positive expectedPrice is refused when that choice moves no credits. Refresh after every action because the conversation can advance on its own.',
+    description: 'Read the current line, speaker, dialogueToken, and dialogueChoices in get_live_shop. Advance one step or select an enabled choice by choiceId. A choice with priceEffect pay or receive moves that many credits: pass its price as expectedPrice. Use the game UI for choices with priceEffect unknown, which includes every choice the bridge prices by name when dialoguePricesVerified is false. A positive expectedPrice is refused when that choice moves no credits. Refresh after every action because the conversation can advance on its own.',
     inputSchema: { shopSession: token, dialogueToken: token, action: z.enum(['advance', 'choose']), choiceId: rowId.optional(), expectedPrice: price.optional() },
     annotations: destructive,
     plan: ({ action: step, choiceId, expectedPrice, ...args }) => {

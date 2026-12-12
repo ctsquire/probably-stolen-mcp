@@ -170,15 +170,45 @@ namespace ProbablyStolenMcpBridge
 
     /// <summary>
     /// Credit amount of a dialogue response. The method names are the compiler-generated names in
-    /// this game build. Amounts follow the same calls those actions make (PlayerStore.ModCash,
-    /// PayMoney, and the cash fields they write). Selecting a response commits its action and every
+    /// the game build named by <see cref="VerifiedGameVersion"/>. Amounts follow the same calls those
+    /// actions make (PlayerStore.ModCash, PayMoney, and the cash fields they write). Selecting a response commits its action and every
     /// start and end action along the line it leads to, up to the next choice, so an empty callback
     /// whose payment sits on a later line of that branch is quoted here too.
     /// </summary>
     internal struct CreditQuote
     {
+        /// <summary>
+        /// Application.version of the game build the compiler-generated names in <see cref="For"/> were
+        /// last checked against. Game 1.0.0 (Steam build 26525552) reports "0.46D"; 1.0.1 reports
+        /// "1.0.1.5". The numbers in those names usually change when the game is rebuilt, so a name can
+        /// survive an update but belong to a different choice. On any other version every name-matched
+        /// callback is quoted as unknown. The match is exact.
+        /// </summary>
+        internal const string VerifiedGameVersion = "0.46D";
+
+        /// <summary>The release name of <see cref="VerifiedGameVersion"/>, for warnings.</summary>
+        internal const string VerifiedGameRelease = "1.0.0";
+
+        private static string runningGameVersion;
+
         public long amount;
         public string effect;
+
+        /// <summary>The running game's Application.version. It cannot change while the game runs.</summary>
+        internal static string RunningGameVersion
+        {
+            get
+            {
+                if (runningGameVersion == null) runningGameVersion = Application.version ?? "";
+                return runningGameVersion;
+            }
+        }
+
+        /// <summary>True when the running game is the build the callback names were checked against.</summary>
+        internal static bool NamesVerified
+        {
+            get { return RunningGameVersion == VerifiedGameVersion; }
+        }
 
         internal static CreditQuote None()
         {
@@ -224,6 +254,10 @@ namespace ProbablyStolenMcpBridge
             if (actionName == "pay rent choice") return Pay(store.GetRentValue());
             if (actionName == "buyout choice") return Pay(store.GetStoreBuyPrice(false));
             if (action == null) return None();
+            // The cases below match callbacks by method name, mostly compiler-generated. On an unchecked
+            // game build a name may now belong to a different choice (1.0.1 adds a mortgage payoff to
+            // the loan shark's collection), so none of them is trusted there.
+            if (!NamesVerified) return Unreadable();
             object target = action.Target;
             switch (action.Method.Name)
             {

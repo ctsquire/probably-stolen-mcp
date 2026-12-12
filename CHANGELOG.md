@@ -6,6 +6,7 @@ Notable changes to the MCP server and the in-game bridge. The server needs the b
 
 - The Workshop upload includes the item preview and a separate record of the game build, compiler and asset hashes. Maintainers can verify the DLL against a local rebuild.
 - The Windows setup guide links to the latest extension and connector. Bridge update messages now include the Steam Workshop recovery steps.
+- `get_live_shop` reports `gameVersion` and `dialoguePricesVerified`. On a game version the dialogue price table was not checked against, choices priced by compiler-generated callback names report `priceEffect: "unknown"` and `bridgeWarnings` says so; rent and the buyout are unaffected (#80).
 
 ## 0.15.0
 
