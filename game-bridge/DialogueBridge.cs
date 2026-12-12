@@ -268,6 +268,14 @@ namespace ProbablyStolenMcpBridge
                 case "<CreateLandlordClient>b__4": return Pay(store.GetStoreBuyPrice(false)); // BuyOutStore
                 case "<CreateLoanShark2>b__2": // yes: builds the line that takes the mortgage
                 case "<CreateLoanShark2>b__78_6": return Pay(store.GetMortgageDownPayment()); // TakeMortgage
+                // Decline, come back later, and the client leaving move no credits (checked by the members they call).
+                case "<CreateLoanShark2>b__1":
+                case "<CreateLoanShark2>b__4":
+                case "<CreateLoanShark2>b__5":
+                case "<CreateLoanShark2>b__78_0":
+                case "<CreateLoanShark2>b__78_7":
+                case "<CreateLoanShark2>b__78_8":
+                case "<CreateLoanShark2>b__78_9": return None();
                 case "<CreateLoanSharkCollect>b__5": // pay this week: builds the payment line
                 case "<CreateLoanSharkCollect>b__79_11": // PayWeeklyMortgage, last week
                 case "<CreateLoanSharkCollect>b__79_12": return Pay(store.mortgageWeeklyPayment); // PayWeeklyMortgage

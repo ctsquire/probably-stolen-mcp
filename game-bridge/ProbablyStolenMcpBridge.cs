@@ -683,17 +683,27 @@ namespace ProbablyStolenMcpBridge
                         return reply;
                     }
                     // PlayerStore.EndNight destroys everything left on the front counter (EmporiumEntry.ClearFrontInv),
-                    // and the game gives no warning. The daily newspaper, delivered there each morning, is meant to go. Seen in game 1.0.1.5: a Recycler left there was lost overnight.
-                    var counter = EmporiumEntry.Instance == null ? null : EmporiumEntry.Instance.frontInvinvElement;
-                    if (counter != null)
+                    // and the game gives no warning. Worthless paperwork the game leaves there (the daily newspaper, an Incident Slip) does not block sleep. Seen in game 1.0.1.5: a Recycler left there was lost overnight.
+                    var entry = EmporiumEntry.Instance;
+                    var counter = entry == null ? null : entry.frontInvinvElement;
+                    if (counter != null && entry.invElement != null)
                     {
-                        var owned = new List<string>();
-                        foreach (var item in counter.childItems)
-                            if (item != null && item.unitCount > 0 && GeneralHelper.IsItemOwned(item) && !item.IsID("newspaper")) owned.Add(item.GetDisplayName(true));
-                        if (owned.Count > 0)
+                        // Move what is worth keeping into the shop inventory first, the way a player would.
+                        var stuck = new List<string>();
+                        foreach (var item in new List<GameItem>(counter.childItems))
                         {
-                            reply.message = "The game destroys everything left on the front counter overnight. Move " +
-                                string.Join(", ", owned.ToArray()) + " off the front counter with move_item first.";
+                            if (item == null || item.unitCount <= 0 || !GeneralHelper.IsItemOwned(item) ||
+                                item.IsID("newspaper") || item.GetNegociatedValue() <= 0) continue;
+                            var slot = entry.invElement.TryFindOneValidInventorySlot(item);
+                            int quantity = item.unitCount;
+                            if (slot == null || slot.targetItem != null || !ReferenceEquals(slot.inventory, entry.invElement) ||
+                                slot.numTransfer < quantity || slot.TryAcceptOnce(quantity) != quantity)
+                                stuck.Add(item.GetDisplayName(true));
+                        }
+                        if (stuck.Count > 0)
+                        {
+                            reply.message = "The game destroys everything left on the front counter overnight, and the shop inventory has no room for " +
+                                string.Join(", ", stuck.ToArray()) + ". Move it somewhere with move_item first.";
                             return reply;
                         }
                     }

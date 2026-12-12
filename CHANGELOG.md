@@ -4,8 +4,13 @@ Notable changes to the MCP server and the in-game bridge. The server needs the b
 
 ## 0.16.0
 
-Bridge: version 29 or newer, for game 1.0.1 (the Junker update). Workshop users should update the subscribed item and restart the game. For a manual install, run `npx -y probably-stolen-mcp@0.16.0 install` with the game closed.
+Bridge: version 30 or newer, for game 1.0.1 (the Junker update). Workshop users should update the subscribed item and restart the game. For a manual install, run `npx -y probably-stolen-mcp@0.16.0 install` with the game closed.
 
+- Checked in game 1.0.1.5 (#95, #96, #97): a goods-paid and a faction gun order were delivered and paid through the tools, `take_gun_reward` took goods in two calls, the Recycler, Deconstructor and Ammo Reloading Press were loaded, run overnight and emptied with `move_item`, gun repair and lossless disassembly work with `use_item_on_item`, the loan shark's down payment (2000) and a weekly payment (930) moved credits by the quoted amounts, the payoff quote matched `mortgagePayoffAmount`, and `wild_network_action` listed and bought a Network upgrade matching the game's window.
+- Machine grids are named in `list_live_inventory` (`[battery]`, `[input]`, `[projectiles]` and so on), and `machine_action` `inspect` says whether the press can press a round tonight.
+- The game destroys everything left on the front counter overnight. `end_day` now moves owned items worth anything into the shop inventory first, and refuses only if one does not fit.
+- The security inspection and the loan shark's decline and come-back-later choices are priced, so `dialogue_action` no longer refuses them as unknown.
+- Hints no longer offer `select_customer_offer` for a gun order's reward goods, or `take_gun_reward` once nothing is left.
 - The bridge declares game 1.0.1 in its manifest, so the game's Mods screen marks it as covering 1.0.1.5.
 - The dialogue price table is re-mapped for game 1.0.1 and trusted on version `1.0.1.5`: rent, the buyout, the mortgage down payment, weekly installments and the other priced story choices quote again. The Landlord's refusal no longer quotes the buyout price. Paying the mortgage off early quotes `mortgagePayoffAmount`, which `get_live_shop` now reports (#81). Rent was checked in the game; the loan shark's down payment, weekly and payoff quotes were matched by the game methods each choice calls and have not yet been seen in play.
 - `get_live_shop` reports `gameVersion` and `dialoguePricesVerified`. On a game version the price table was not checked against, choices priced by compiler-generated callback names report `priceEffect: "unknown"` and `bridgeWarnings` says so; rent and the buyout are unaffected (#80).
