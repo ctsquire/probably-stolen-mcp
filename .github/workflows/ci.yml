@@ -1,22 +1,35 @@
 name: CI
 
+# Pull requests only: main changes only through reviewed pull requests, and the release workflow
+# runs the full check again before publishing. A new push to a pull request cancels its older run.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - README.md
+      - CONTRIBUTING.md
+      - LICENSE
+      - docs/development.md
+      - .github/ISSUE_TEMPLATE/**
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
-    # Windows is where players run it (Steam lookup, process checks); Linux covers the rest.
+    # Windows is where players run it (Steam lookup, process checks); Linux covers the rest and the
+    # oldest supported Node.
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        node: [22, 24]
+        include:
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: windows-latest, node: 24 }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -24,6 +37,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: ${{ matrix.node }}
+          cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
@@ -33,7 +47,6 @@ jobs:
   bundle-change:
     # The DLL in bridge/ ships to players and is not built in CI, so a pull request may only change
     # it together with the bridge source it is built from.
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

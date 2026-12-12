@@ -10,8 +10,9 @@ name: Release
 # npm on the tarball `verify` packed, and only `release` can write to the repository.
 #
 # `workshop` runs last and updates Steam Workshop item 3848134342 from the Workshop archive the
-# `windows` job built and checked. It has no repository permissions, and its Steam secrets live in
-# the `steam-workshop` environment, which only v* tags may use.
+# `windows` job built and checked, with the upload file `verify` wrote. It has no repository
+# permissions, checks out and runs no repository code, and its Steam secrets live in the
+# `steam-workshop` environment, which only v* tags may use. Only the upload step sees them.
 #
 # Running the workflow by hand (workflow_dispatch) is always a dry run, on any branch: it runs
 # `verify` and `windows`, skips npm and the GitHub release, and the `workshop` job checks the archive
@@ -62,6 +63,14 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: node dist/main.js verify-bundle
+      - name: Write the Workshop upload file
+        # The workshop job extracts the archive to C:\workshop-upload, so it needs no Node or checkout.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: >-
+          node windows/workshop-vdf.ts --version "$VERSION"
+          --content C:/workshop-upload/content --preview C:/workshop-upload/content/preview.jpg
+          --notes release/notes.md --out release/workshop_item.vdf
       - name: Pack the package
         # Scripts already ran above; packing must not run them again.
         run: npm pack --ignore-scripts --pack-destination release
@@ -143,25 +152,15 @@ jobs:
       !cancelled() && needs.verify.result == 'success' && needs.windows.result == 'success' &&
       (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions: {}
     # Only a real release uses the environment, so a dry run never sees the Steam secrets and needs
     # no environment to exist.
     environment: ${{ github.event_name == 'push' && 'steam-workshop' || '' }}
-    env:
-      DRY_RUN: ${{ github.event_name != 'push' }}
-      VERSION: ${{ needs.verify.outputs.version }}
     defaults:
       run:
         shell: pwsh
     steps:
-      # Only the VDF writer; nothing from the repository is built here.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          path: source
-          persist-credentials: false
-          sparse-checkout: windows/workshop-vdf.ts
-          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-connect
@@ -172,7 +171,7 @@ jobs:
           path: release
       - name: Extract the Workshop archive and check it against build-info.json
         run: |
-          $unpacked = Join-Path $env:RUNNER_TEMP 'workshop'
+          $unpacked = 'C:\workshop-upload'
           Expand-Archive windows-connect/probably-stolen-workshop.zip $unpacked
           $record = Get-Content "$unpacked/build-info.json" -Raw | ConvertFrom-Json
           $expected = [ordered]@{
@@ -187,18 +186,7 @@ jobs:
             if ($actual -ne $expected[$name]) { throw "Workshop content differs from the release record at $name." }
             Write-Output "$name SHA-256 $actual matches build-info.json"
           }
-          Write-Output "Bridge DLL SHA-256 in the record: $($record.dllSha256)"
-          "WORKSHOP_DIR=$unpacked" >> $env:GITHUB_ENV
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-      - name: Write the workshop_build_item VDF
-        run: |
-          $vdf = Join-Path $env:RUNNER_TEMP 'workshop_item.vdf'
-          node source/windows/workshop-vdf.ts --version $env:VERSION --content "$env:WORKSHOP_DIR/content" `
-            --preview "$env:WORKSHOP_DIR/content/preview.jpg" --notes release/notes.md --out $vdf
-          if ($LASTEXITCODE -ne 0) { throw 'Could not write the VDF.' }
-          "WORKSHOP_VDF=$vdf" >> $env:GITHUB_ENV
+          Get-Content release/workshop_item.vdf
       - name: Install SteamCMD
         # Valve publishes no checksum for the SteamCMD bootstrapper, and it updates itself on first
         # run, so the download's SHA-256 is logged rather than pinned.
@@ -211,38 +199,40 @@ jobs:
           # The first run updates SteamCMD and may exit non-zero; the upload step checks its output.
           & "$steamcmd/steamcmd.exe" +quit | Out-Host
           if (-not (Test-Path "$steamcmd/steamcmd.exe")) { throw 'SteamCMD did not install.' }
-          "STEAMCMD_DIR=$steamcmd" >> $env:GITHUB_ENV
           exit 0
       - name: Dry run
-        if: env.DRY_RUN == 'true'
+        if: github.event_name != 'push'
         run: |
-          Write-Output "Dry run: would run steamcmd +login <steam-workshop account> +workshop_build_item $env:WORKSHOP_VDF +quit"
+          Write-Output 'Dry run: would run steamcmd +login <account> +workshop_build_item release/workshop_item.vdf +quit'
           Write-Output 'No Steam sign-in and no upload. Push a v* tag to publish.'
-      - name: Restore the saved SteamCMD sign-in
-        if: env.DRY_RUN != 'true'
-        env:
-          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
-        run: |
-          if (-not $env:STEAM_CONFIG_VDF) { throw 'The steam-workshop environment has no STEAM_CONFIG_VDF secret.' }
-          New-Item -ItemType Directory -Force "$env:STEAMCMD_DIR/config" | Out-Null
-          [IO.File]::WriteAllBytes("$env:STEAMCMD_DIR/config/config.vdf", [Convert]::FromBase64String($env:STEAM_CONFIG_VDF))
       - name: Upload to Steam Workshop item 3848134342
-        if: env.DRY_RUN != 'true'
+        if: github.event_name == 'push'
+        # The secrets reach this step only. The saved sign-in is written to SteamCMD's config folder
+        # and deleted again whatever happens; neither secret is printed.
         env:
           STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
         run: |
-          if (-not $env:STEAM_USERNAME) { throw 'The steam-workshop environment has no STEAM_USERNAME secret.' }
-          # No password: SteamCMD signs in with the token saved in config.vdf. NoPromptForPassword
-          # makes an expired sign-in fail instead of waiting for input.
-          $output = & "$env:STEAMCMD_DIR/steamcmd.exe" +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 `
-            +login $env:STEAM_USERNAME +workshop_build_item $env:WORKSHOP_VDF +quit 2>&1 | ForEach-Object { "$_" }
+          if (-not $env:STEAM_USERNAME -or -not $env:STEAM_CONFIG_VDF) {
+            throw 'The steam-workshop environment needs the STEAM_USERNAME and STEAM_CONFIG_VDF secrets.'
+          }
+          $steamcmd = Join-Path $env:RUNNER_TEMP 'steamcmd'
+          $config = Join-Path $steamcmd 'config/config.vdf'
+          $vdf = (Resolve-Path release/workshop_item.vdf).Path
+          try {
+            New-Item -ItemType Directory -Force (Split-Path $config) | Out-Null
+            [IO.File]::WriteAllBytes($config, [Convert]::FromBase64String($env:STEAM_CONFIG_VDF))
+            # No password: SteamCMD signs in with the token saved in config.vdf. NoPromptForPassword
+            # makes an expired sign-in fail instead of waiting for input.
+            $output = & "$steamcmd/steamcmd.exe" +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 `
+              +login $env:STEAM_USERNAME +workshop_build_item $vdf +quit 2>&1 | ForEach-Object { "$_" }
+          } finally {
+            Remove-Item $config -Force -ErrorAction SilentlyContinue
+          }
           $output | Out-Host
-          $failed = $output | Select-String -Pattern 'ERROR|FAILED|Login Failure|Invalid Password|Cached credentials not found' -SimpleMatch:$false
-          if ($failed -or -not ($output | Select-String -Pattern '^\s*Success\.' )) {
-            Get-ChildItem "$env:STEAMCMD_DIR/logs" -Filter '*.txt' -ErrorAction SilentlyContinue | ForEach-Object {
-              Write-Output "--- $($_.Name) (last 40 lines)"; Get-Content $_.FullName -Tail 40
-            }
-            throw 'SteamCMD did not report a successful Workshop update. See "Refresh the Steam sign-in" in docs/development.md if the sign-in expired.'
+          $failed = $output | Select-String -Pattern 'ERROR|FAILED|Login Failure|Invalid Password|Cached credentials not found'
+          if ($failed -or -not ($output | Select-String -Pattern '^\s*Success\.')) {
+            throw 'SteamCMD did not report a successful Workshop update. If the sign-in expired, see "Refresh the Steam sign-in" in docs/development.md.'
           }
           Write-Output 'Workshop item 3848134342 updated.'
           exit 0

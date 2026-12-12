@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { appId, changeNote, publishedFileId, vdfPath, workshopVdf } from '../windows/workshop-vdf.ts';
@@ -57,14 +57,16 @@ describe('workshop_build_item VDF', () => {
     assert.equal(publishedFileId, '3848134342');
   });
 
-  it('writes absolute paths with forward slashes', () => {
+  it('writes absolute Windows paths with forward slashes, on any system', () => {
     const fields = new Map(parseFlatVdf(workshopVdf(item)).fields);
-    assert.equal(fields.get('contentfolder'), resolve(item.contentFolder).replaceAll('\\', '/'));
-    assert.equal(fields.get('previewfile'), resolve(item.previewFile).replaceAll('\\', '/'));
-    assert.doesNotMatch(fields.get('contentfolder') ?? '', /\\/);
+    assert.equal(fields.get('contentfolder'), 'C:/runner/temp/workshop/content');
+    assert.equal(fields.get('previewfile'), 'C:/runner/temp/workshop/content/preview.jpg');
+    assert.equal(vdfPath('C:/workshop-upload/content'), 'C:/workshop-upload/content');
   });
 
-  it('refuses a path with a double quote, which would end the value', () => {
+  it('refuses a relative or non-Windows path, and one with a double quote', () => {
+    assert.throws(() => vdfPath('content'), /Not an absolute Windows path/);
+    assert.throws(() => vdfPath('/home/runner/content'), /Not an absolute Windows path/);
     assert.throws(() => vdfPath('C:\\a"b'), /double quote/);
   });
 

@@ -27,12 +27,14 @@ export type WorkshopItem = {
 /**
  * Valve's samples write paths like "..\content\" with a bare backslash before the closing quote, so
  * SteamCMD's VDF reader does not treat backslash as an escape. A double quote therefore cannot be
- * escaped: it would end the value. Paths use forward slashes, which Windows accepts, and a path with
- * a double quote is refused.
+ * escaped: it would end the value. The upload runs on Windows, so a path must be an absolute Windows
+ * path; it is written with forward slashes, which Windows accepts. The file can be written on any
+ * system (the release workflow writes it on Linux).
  */
 export function vdfPath(path: string): string {
+  if (!/^[A-Za-z]:[\\/]/.test(path)) throw new Error(`Not an absolute Windows path: ${path}`);
   if (path.includes('"')) throw new Error(`A VDF path cannot contain a double quote: ${path}`);
-  return resolve(path).replaceAll('\\', '/');
+  return path.replaceAll('\\', '/');
 }
 
 /**

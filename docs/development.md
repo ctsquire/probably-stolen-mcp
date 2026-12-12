@@ -64,31 +64,36 @@ npm authenticates the workflow through [trusted publishing](https://docs.npmjs.c
 
 The `workshop` job runs on Windows after the GitHub release. It uses only the `probably-stolen-workshop.zip` that the `windows` job built and checked, and rebuilds nothing:
 
-1. It extracts the archive and checks the DLL, manifest and preview against the SHA-256 hashes in `build-info.json`.
-2. `windows/workshop-vdf.ts` writes a `workshop_build_item` file in VDF (Valve's quoted key-value text format) with app `4348910`, item `3848134342`, the extracted `content/` folder, `content/preview.jpg`, and a change note made from the version's CHANGELOG section. It leaves out the title and description, so the listing text is not overwritten. VDF values cannot hold a double quote, so the change note shows double quotes as single quotes.
+1. The `verify` job writes the upload file with `windows/workshop-vdf.ts`. It is a `workshop_build_item` file in VDF (Valve's quoted key-value text format) with app `4348910`, item `3848134342`, the content folder `C:/workshop-upload/content`, its `preview.jpg`, and a change note made from the version's CHANGELOG section. It leaves out the title and description, so the listing text is not overwritten. VDF values cannot hold a double quote, so the change note shows double quotes as single quotes.
+2. The `workshop` job extracts the archive to `C:\workshop-upload` and checks the DLL, manifest and preview against the SHA-256 hashes in `build-info.json`.
 3. It installs SteamCMD (Valve's command-line Steam client) from Valve's download. Valve publishes no checksum, so the log records the download's SHA-256 instead.
-4. It restores a saved SteamCMD sign-in and runs `steamcmd +login <account> +workshop_build_item <vdf> +quit`. The job fails unless SteamCMD prints `Success.`.
+4. It restores the saved SteamCMD sign-in, runs `steamcmd +login <account> +workshop_build_item <vdf> +quit`, and deletes the sign-in file again. The job fails unless SteamCMD prints `Success.`.
 
-The job has no repository permissions. Its secrets are in a GitHub **environment** named `steam-workshop`, which only `v*` tags can use, so no other job or branch can read them:
+The upload uses the maintainer's own Steam account, which owns the item, through a sign-in token that SteamCMD saved on the maintainer's PC. No password is stored. The secrets are in a GitHub **environment** named `steam-workshop`:
 
 | Secret | Value |
 |---|---|
-| `STEAM_USERNAME` | The sign-in name of the dedicated Steam account that uploads, not the maintainer's main account. |
-| `STEAM_CONFIG_VDF` | SteamCMD's `config/config.vdf` from one interactive sign-in with that account, base64-encoded. |
+| `STEAM_USERNAME` | The Steam sign-in name of the account that owns item `3848134342`. |
+| `STEAM_CONFIG_VDF` | SteamCMD's `config\config.vdf` after signing in on the maintainer's PC, base64-encoded. |
 
-The account must be a **contributor** on item `3848134342`, added by the item's owner from the item page's **Owner Controls → Add/Remove Contributors**. SteamCMD in CI cannot answer a Steam Guard prompt (Steam's sign-in code), so it uses the sign-in token saved in `config.vdf` and asks for no password.
+**Keeping the token safe.** `STEAM_CONFIG_VDF` lets whoever holds it act as that Steam account until it is revoked, so it is fenced in several ways:
 
-**Dry run.** In the repository's **Actions** tab, choose **Release → Run workflow**, pick a branch and run it. A manual run never publishes anything: it runs the checks and the Windows packaging, skips npm and the GitHub release, and the `workshop` job checks the archive, prints the VDF and installs SteamCMD, but does not sign in or upload. It does not use the `steam-workshop` environment.
+- Only `v*` tags can use the environment (its deployment rule), and a required reviewer must approve each upload, so no branch, pull request or manual run can read the secrets.
+- A tag ruleset lets only the maintainer create, move or delete `v*` tags.
+- The `workshop` job has no repository permissions and checks out and runs no repository code. Only its upload step receives the secrets. It writes the token to SteamCMD's folder on the throwaway runner, deletes it after the upload even if the upload fails, and never prints either secret. GitHub masks secret values in logs as a second guard.
+- The dry run (below) never uses the environment.
+- Workflows from forks never receive secrets, and the environment rule would refuse them anyway.
 
-**Refresh the Steam sign-in.** The saved token eventually expires, or is revoked if the account's password or Steam Guard changes. The upload then fails with a sign-in error. To refresh it, on a Windows PC:
+If the token may have leaked, revoke it at once: in Steam, **Settings → Security → Deauthorize all other devices** (or on the Steam website, **Account details → Manage Steam Guard → Deauthorize all other devices**). This signs out every saved sign-in, including SteamCMD on the PC and in CI. Then change the password, sign in again with SteamCMD and replace the secret as below.
 
-1. Download [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) and extract it to an empty folder, for example `C:\steamcmd`.
-2. In PowerShell, run `C:\steamcmd\steamcmd.exe +login <account> +quit`, enter the password and the Steam Guard code when asked, and wait for it to exit.
-3. Encode the saved file: `[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\steamcmd\config\config.vdf')) | Set-Clipboard`.
-4. On GitHub, open **Settings → Environments → steam-workshop**, edit `STEAM_CONFIG_VDF` and paste the new value.
-5. Re-run the failed `workshop` job from the release's workflow run.
+**Dry run.** In the repository's **Actions** tab, choose **Release → Run workflow**, pick a branch and run it. A manual run never publishes anything: it runs the checks and the Windows packaging, skips npm and the GitHub release, and the `workshop` job checks the archive, prints the upload file and installs SteamCMD, but does not sign in or upload.
 
-The file holds a sign-in token for the account, so treat it like a password and delete the local copy once the secret is saved if the PC is shared.
+**Refresh the Steam sign-in.** The saved token eventually expires, and deauthorizing devices or changing the password revokes it. The upload then fails with a sign-in error. To refresh it, on the maintainer's PC (SteamCMD is in `%LOCALAPPDATA%\steamcmd`; download it from [Valve](https://developer.valvesoftware.com/wiki/SteamCMD) if not):
+
+1. In PowerShell, run `& "$env:LOCALAPPDATA\steamcmd\steamcmd.exe" +login <account> +quit`. Enter the password and Steam Guard code if asked, and wait for it to exit.
+2. Copy the saved file to the clipboard as base64: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:LOCALAPPDATA\steamcmd\config\config.vdf")) | Set-Clipboard`.
+3. On GitHub, open **Settings → Environments → steam-workshop**, edit `STEAM_CONFIG_VDF`, paste, and save. Then clear the clipboard (for example, copy some other text).
+4. Re-run the failed `workshop` job from the release's workflow run.
 
 `docs/gameplay.md` ships in the package because the server serves it as resources. Keep its `## ` headings stable: they are the resource URIs.
 

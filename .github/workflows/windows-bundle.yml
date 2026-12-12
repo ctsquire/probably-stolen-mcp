@@ -1,6 +1,17 @@
 name: Windows Workshop connection
+# On pull requests, only when something that goes into the Windows bundle or the Workshop archive
+# changed. The release workflow always calls it. No dependency cache: its output is published.
 on:
   pull_request:
+    paths:
+      - src/**
+      - bridge/**
+      - windows/**
+      - test/windows-bundle.ts
+      - package.json
+      - package-lock.json
+      - tsconfig.build.json
+      - .github/workflows/windows-bundle.yml
   workflow_call:
 
 permissions:
@@ -9,6 +20,11 @@ permissions:
 jobs:
   package:
     runs-on: windows-latest
+    # A new push to a pull request cancels its older run. Release runs get their own group, so a
+    # release is never cancelled or held here.
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && format('windows-bundle-{0}', github.ref) || format('windows-bundle-{0}', github.run_id) }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
