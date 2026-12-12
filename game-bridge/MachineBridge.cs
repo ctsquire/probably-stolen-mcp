@@ -121,9 +121,20 @@ namespace ProbablyStolenMcpBridge
                 case "ammo_press":
                     lines.Add("Speed " + AmmoPressHelper.GetSpeed(machine) + ", power use " + AmmoPressHelper.GetPowerUse(machine) +
                         ", speed upgrades " + AmmoPressHelper.GetSpeedUpgrades(machine) + ", efficiency upgrades " + AmmoPressHelper.GetPowerUpgrades(machine) + ".");
-                    lines.Add(AmmoPressHelper.IsWorking(machine)
-                        ? "Pressing a round: " + Percent(AmmoPressHelper.GetProgressRatio(machine)) + " done."
-                        : "Not pressing a round: it needs a projectile, a casing of the same caliber, a Primer and Gunpowder.");
+                    if (AmmoPressHelper.IsWorking(machine))
+                        lines.Add("Pressing a round: " + Percent(AmmoPressHelper.GetProgressRatio(machine)) + " done.");
+                    else
+                    {
+                        // IsWorking is only set once a round starts overnight, so ask the game whether the loaded
+                        // grids hold a round it can press, the same check it makes at night.
+                        var grids = MachineGrids(machine);
+                        AmmoPressHelper.Round round;
+                        bool ready = grids.Count == AmmoPressRoles.Length &&
+                            AmmoPressHelper.TryFindRound(grids[1], grids[2], grids[3], grids[4], out round);
+                        lines.Add(ready
+                            ? "Has what it needs to press a round overnight."
+                            : "Cannot press a round yet: it needs a projectile, a casing of the same caliber, a Primer and Gunpowder.");
+                    }
                     if (AmmoPressHelper.IsCleaning(machine))
                         lines.Add("Cleaning used casings: " + Percent(AmmoPressHelper.GetCleaningRatio(machine)) + " done.");
                     break;
@@ -131,6 +142,37 @@ namespace ProbablyStolenMcpBridge
             if (kind != "ruined_machine")
                 lines.Add(MachineHelper.CanPower(machine) ? "Powered." : "Not powered: put a charged battery in its battery slot.");
             return string.Join(" ", lines.ToArray());
+        }
+
+        // The order each machine creates its grids in (MachineAmmoPress.AmmoPress, MachineRecycler and
+        // MachineDeconstructor CreateMachineInventoryWindow), which is the order they hang under the machine.
+        private static readonly string[] AmmoPressRoles =
+            { "battery", "projectiles", "gunpowder", "casings", "primers", "output", "used casings to clean", "cleaned casings" };
+        private static readonly string[] BreakerRoles = { "battery", "module", "input", "output", "note" };
+
+        /// <summary>The machine's own grids, in the order the game created them (checked in game 1.0.1.5).</summary>
+        private static List<GameInventory> MachineGrids(GameItem machine)
+        {
+            // The grids hang under the machine's window node, not directly under the item, so walk the
+            // machine's graph the way the inventory listing does and keep the grids that belong to it.
+            var grids = new List<GameInventory>();
+            foreach (var grid in GraphUtils.FindChildrenType<GameInventory>(machine, candidate => true, candidate => true))
+                if (ReferenceEquals(grid.GetParentItem(), machine)) grids.Add(grid);
+            return grids;
+        }
+
+        /// <summary>
+        /// What a machine grid is for, such as "battery" or "input", so list_live_inventory can name it. The
+        /// game gives these grids no identifier. Empty when the grid is not one of a known machine's own.
+        /// </summary>
+        internal static string MachineGridRole(GameItem owner, GameInventory grid)
+        {
+            string kind = MachineKind(owner);
+            string[] roles = kind == "ammo_press" ? AmmoPressRoles : kind == "recycler" || kind == "deconstructor" ? BreakerRoles : null;
+            if (roles == null) return "";
+            var grids = MachineGrids(owner);
+            int index = grids.IndexOf(grid);
+            return grids.Count == roles.Length && index >= 0 ? roles[index] : "";
         }
 
         private static string Percent(float ratio)

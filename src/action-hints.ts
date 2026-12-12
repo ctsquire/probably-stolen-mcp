@@ -130,7 +130,8 @@ function gunOrderReason(shop: BridgeReply): string {
 function tradeHints(shop: BridgeReply): ActionHint[] {
   const hints: ActionHint[] = [];
   const offers = rows(shop.customerOffers);
-  if (offers.some(offer => offer.canSelect === true && offer.selected !== true)) {
+  // Reward goods of a gun order are only taken with take_gun_reward, even if an older bridge marks them selectable.
+  if (offers.some(offer => offer.canSelect === true && offer.selected !== true && !(typeof offer.rewardValue === 'number' && offer.rewardValue > 0))) {
     hints.push({ tool: 'select_customer_offer', reason: 'Choose a selectable offerId and pass the current customerToken and offerToken.' });
   }
   if (offers.some(offer => offer.inspectable === true)) {
@@ -145,7 +146,7 @@ function tradeHints(shop: BridgeReply): ActionHint[] {
   if (shop.canDeliverGunOrder === true) {
     hints.push({ tool: 'deliver_gun_order', reason: gunOrderReason(shop) });
   }
-  if (shop.gunRewardPickOpen === true) {
+  if (shop.gunRewardPickOpen === true && typeof shop.gunRewardLeft === 'number' && shop.gunRewardLeft > 0) {
     hints.push({
       tool: 'take_gun_reward',
       reason: 'The order is delivered and pays in goods: take customerOffers worth up to gunRewardLeft credits (sum their rewardValue) before dismissing the customer, or the rest is lost.',

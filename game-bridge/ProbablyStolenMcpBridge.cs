@@ -39,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 29;
+        private const int BridgeVersion = 30;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -681,6 +681,21 @@ namespace ProbablyStolenMcpBridge
                         reply.message = "Tonight's services cost " + reply.nightlyServicesCost + " but you have " + store.playerCash +
                             ". Switch some off with set_nightly_service first.";
                         return reply;
+                    }
+                    // PlayerStore.EndNight destroys everything left on the front counter (EmporiumEntry.ClearFrontInv),
+                    // and the game gives no warning. Seen in game 1.0.1.5: a Recycler left there was lost overnight.
+                    var counter = EmporiumEntry.Instance == null ? null : EmporiumEntry.Instance.frontInvinvElement;
+                    if (counter != null)
+                    {
+                        var owned = new List<string>();
+                        foreach (var item in counter.childItems)
+                            if (item != null && item.unitCount > 0 && GeneralHelper.IsItemOwned(item)) owned.Add(item.GetDisplayName(true));
+                        if (owned.Count > 0)
+                        {
+                            reply.message = "The game destroys everything left on the front counter overnight. Move " +
+                                string.Join(", ", owned.ToArray()) + " off the front counter with move_item first.";
+                            return reply;
+                        }
                     }
                     var bed = UnityEngine.Object.FindObjectOfType<StoreBedroll>();
                     if (bed == null || EndOfDayUIManager.Instance == null) { reply.message = "Bed or end-of-day interface is unavailable."; return reply; }

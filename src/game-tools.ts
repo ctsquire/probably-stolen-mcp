@@ -231,7 +231,7 @@ export const gameTools: GameTool[] = [
   defineTool({
     name: 'end_day',
     title: 'Sleep and save',
-    description: 'Sleep in the closed shop, pay tonight\'s nightly services, advance to the next morning, and save. Before sleeping, check canSleep, outingsLeft, and canVisitDumpingGround in get_live_shop. Sleeping overwrites the current save. Never sleep in a save you were asked only to test or inspect. Start a new game for tests that require sleeping. Only call this tool when the user requests gameplay.',
+    description: 'Sleep in the closed shop, pay tonight\'s nightly services, advance to the next morning, and save. Before sleeping, check canSleep, outingsLeft, and canVisitDumpingGround in get_live_shop. Sleeping overwrites the current save. The game destroys anything left on the front counter overnight, so the bridge refuses to sleep while an owned item is there: move it off with move_item first. Never sleep in a save you were asked only to test or inspect. Start a new game for tests that require sleeping. Only call this tool when the user requests gameplay.',
     inputSchema: { shopSession: token },
     annotations: destructive,
     plan: args => send('sleep', args),
