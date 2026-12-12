@@ -268,6 +268,14 @@ namespace ProbablyStolenMcpBridge
                 case "<CreateLandlordClient>b__4": return Pay(store.GetStoreBuyPrice(false)); // BuyOutStore
                 case "<CreateLoanShark2>b__2": // yes: builds the line that takes the mortgage
                 case "<CreateLoanShark2>b__78_6": return Pay(store.GetMortgageDownPayment()); // TakeMortgage
+                // Decline, come back later, and the client leaving move no credits (checked by the members they call).
+                case "<CreateLoanShark2>b__1":
+                case "<CreateLoanShark2>b__4":
+                case "<CreateLoanShark2>b__5":
+                case "<CreateLoanShark2>b__78_0":
+                case "<CreateLoanShark2>b__78_7":
+                case "<CreateLoanShark2>b__78_8":
+                case "<CreateLoanShark2>b__78_9": return None();
                 case "<CreateLoanSharkCollect>b__5": // pay this week: builds the payment line
                 case "<CreateLoanSharkCollect>b__79_11": // PayWeeklyMortgage, last week
                 case "<CreateLoanSharkCollect>b__79_12": return Pay(store.mortgageWeeklyPayment); // PayWeeklyMortgage
@@ -284,6 +292,13 @@ namespace ProbablyStolenMcpBridge
                 case "<SecurityDialogInspectionFine>b__0":
                 case "<SecurityDialogInspectionFine>b__2": return PayOrUnreadable(target, "fine");
                 case "<SecurityDialogInspectionLastLine>b__4": return PayOrUnreadable(target, "bribeAmount");
+                // The rest of the inspection dialogue moves no credits: b__0 builds the bribe offer, b__3 starts the
+                // inspection (a fine comes later as its own priced dialogue), and the b__22_ lambdas are empty.
+                case "<SecurityDialogInspectionLastLine>b__0":
+                case "<SecurityDialogInspectionLastLine>b__3":
+                case "<SecurityDialogInspectionLastLine>b__22_1":
+                case "<SecurityDialogInspectionLastLine>b__22_2":
+                case "<SecurityDialogInspectionLastLine>b__22_5": return None();
                 case "<CreateRevealDialogue>b__3": return PayOrUnreadable(target, "remaining");
                 case "<CreateChemicalFeedbackClient>b__0": return PayOrUnreadable(target, "refundAmount");
                 case "<CreateEleanorBailOfficer>b__2":

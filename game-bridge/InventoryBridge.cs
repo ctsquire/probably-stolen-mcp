@@ -460,7 +460,8 @@ namespace ProbablyStolenMcpBridge
                 // A customer's gun left for servicing is not owned, but the player may mod it.
                 if (owner != null && !GunHelper.IsServiceGun(owner) &&
                     (!GeneralHelper.IsItemOwned(owner) || GeneralHelper.IsInsideNonOwnedContainer(owner))) continue;
-                string gridName = string.IsNullOrEmpty(grid.identifier) ? "" : " [" + grid.identifier + "]";
+                string role = owner == null || !string.IsNullOrEmpty(grid.identifier) ? "" : MachineGridRole(owner, grid);
+                string gridName = !string.IsNullOrEmpty(grid.identifier) ? " [" + grid.identifier + "]" : role.Length != 0 ? " [" + role + "]" : "";
                 string name = owner == null ? label + gridName : label + " / " + owner.GetDisplayName(true) + gridName;
                 if (outing != null)
                 {

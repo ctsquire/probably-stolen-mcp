@@ -36,7 +36,7 @@ A faction order names its faction in `gunOrderFaction`. `gunOrderFactionDeal` is
 
 1. For a `spec` or `best` order, pick a gun, fit mods with `fit_gun_mod`, and move the gun to the **Back counter** (the scale). For a `service` order, advance the greeting so the customer's gun appears on the counter, then fit mods to it; the customer pays for the parts.
 2. When `canDeliverGunOrder` is true, call `deliver_gun_order` with the current customer token and `gunOrderReward` (0 for an order paid in goods).
-3. For an order paid in goods, `gunRewardPickOpen` is now true and `gunRewardLeft` says how many credits' worth you may still take. Call `take_gun_reward` with the `offerIds` you want and the sum of their `rewardValue` as `expectedPrice`. You can take goods in several calls. Anything not taken is lost when you dismiss the customer. The goods cannot be selected with `select_customer_offer`, before or after delivery. This pick has not yet been checked in the running game: if `take_gun_reward` refuses, ask the player to pick the goods in the game.
+3. For an order paid in goods, `gunRewardPickOpen` is now true and `gunRewardLeft` says how many credits' worth you may still take. Call `take_gun_reward` with the `offerIds` you want and the sum of their `rewardValue` as `expectedPrice`. You can take goods in several calls. Anything not taken is lost when you dismiss the customer. The goods cannot be selected with `select_customer_offer`, before or after delivery. Offer IDs are renumbered after each take, so read the live shop between calls.
 4. Read the live shop again: the customer may stay to buy ammunition, a melee weapon, or munitions within a stated budget.
 
 ## Sell or buy several items at once
@@ -110,7 +110,9 @@ Game 1.0.1 adds ruined machines, the Recycler, the Deconstructor and the Ammo Re
 3. **Take the loot.** Move loose items such as Electronic Parts or an Energy Cell out of the machine with `move_item`. Stuck modules need a Module Extractor.
 4. **Dismantle what is left.** `machine_action` with `inspect` says whether a section is still sealed, what the contents are worth and what dismantling yields. `dismantle_machine` destroys the machine for that salvage. It refuses when a section is still sealed or the contents are worth 50 credits or more, unless you pass `acceptLoss`.
 
-The Recycler, the Deconstructor and the Ammo Reloading Press work overnight. Load their input grids, battery slot and module bay with `move_item`, empty their output grids the same way, and read their capacity, yield, progress and power with `machine_action` `inspect`. The Retired Junker customer sells the Recycler and the Deconstructor.
+The Recycler, the Deconstructor and the Ammo Reloading Press work overnight. `list_live_inventory` names each of their grids, for example `Ammo Reloading Press [projectiles]` or `Recycler [input]`. The press needs a projectile, a casing of the same caliber, a Primer and Gunpowder, and also cleans used casings put in `[used casings to clean]`. Load the grids with `move_item`, empty their output grids the same way, and read their capacity, yield, progress and power with `machine_action` `inspect`. The Retired Junker customer sells the Recycler and the Deconstructor.
+
+Gun Parts used on a worn gun with `use_item_on_item` may refurbish it (each try raises the chance). Precision Tools used on a gun take it apart without losing material.
 
 ## End a run
 

@@ -104,6 +104,16 @@ describe('live action hints', () => {
       actionHints('get_live_shop', { ok: true, hasCustomer: true, ...fields }).map(hint => hint.tool);
     assert.ok(tools({ gunRewardPickOpen: true, gunRewardLeft: 120 }).includes('take_gun_reward'));
     assert.ok(!tools({ gunRewardPickOpen: false }).includes('take_gun_reward'));
+    // Seen in game 1.0.1.5: once the whole allowance is taken the pick stays open but gunRewardLeft is left out (0).
+    assert.ok(!tools({ gunRewardPickOpen: true }).includes('take_gun_reward'));
+  });
+
+  it('never offers select_customer_offer for gun-order reward goods', () => {
+    const tools = (fields: Record<string, unknown>): string[] =>
+      actionHints('get_live_shop', { ok: true, hasCustomer: true, ...fields }).map(hint => hint.tool);
+    const goods = { offerId: 1, name: 'Scrap Metal', canSelect: true, price: 10, rewardValue: 10 };
+    assert.ok(!tools({ customerOffers: [goods] }).includes('select_customer_offer'));
+    assert.ok(tools({ customerOffers: [{ ...goods, rewardValue: 0 }] }).includes('select_customer_offer'));
   });
 
   it('waits for travel and explains what to do with outing ground items before returning', () => {
