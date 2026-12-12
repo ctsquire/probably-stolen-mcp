@@ -6,7 +6,7 @@ name: Release
 # committed bridge/ folder, which a unit test ties to the current bridge source and DLL hash.
 #
 # Each job gets only the permissions it needs. Dependency code (the build, lint and tests) runs only
-# in `verify`, which can read the repository but cannot publish or push. `publish` runs nothing but
+# in `verify` and `windows`, which can read the repository but cannot publish or push. `publish` runs nothing but
 # npm on the tarball `verify` packed, and only `release` can write to the repository.
 #
 # `workshop` runs last and updates Steam Workshop item 3848134342 from the Workshop archive the
@@ -17,7 +17,7 @@ name: Release
 #
 # Running the workflow by hand (workflow_dispatch) is always a dry run, on any branch: it runs
 # `verify` and `windows`, skips npm and the GitHub release, and the `workshop` job checks the archive
-# and writes and prints the VDF without signing in to Steam or uploading.
+# and the VDF `verify` wrote, and prints it, without signing in to Steam or uploading.
 on:
   push:
     tags: ['v*']
