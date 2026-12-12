@@ -53,7 +53,9 @@ namespace ProbablyStolenMcpBridge
                     quantity = offer.Quantity,
                     location = onScale ? "scale" : "front_counter",
                     selected = selected,
-                    canSelect = canSelect && (onScale || offer.Item.MayRemove()),
+                    // Reward goods are only taken with take_gun_reward once the pick is open; moving them onto
+                    // the scale beside the gun before delivery is not something the game offers.
+                    canSelect = canSelect && !rewardGoods && (onScale || offer.Item.MayRemove()),
                     price = offer.Item.GetNegociatedValue(),
                     rewardValue = rewardGoods ? GunOrderItemReward.GetGoodsValue(offer.Item) : 0,
                     inspectable = ItemKnowledgeBridge.IsInspectable(offer.Item),
@@ -167,7 +169,9 @@ namespace ProbablyStolenMcpBridge
             int before = order.rewardAllowance;
             NegociationUIManager.Instance.OnRewardTakeClick();
             int taken = before - order.rewardAllowance;
-            reply.movedQuantity = chosen.Count;
+            int units = 0;
+            foreach (var offer in chosen) units += offer.Quantity;
+            reply.movedQuantity = units;
             if (taken != total)
             { reply.actionMayHaveRun = true; reply.message = "The game took " + taken + " credits of reward, not " + total + ". Read the live shop and inventory again."; return false; }
             reply.message = "Took " + chosen.Count + " goods worth " + total + " credits; " + order.rewardAllowance +
