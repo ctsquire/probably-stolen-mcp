@@ -91,9 +91,8 @@ If the token may have leaked, revoke it at once: in Steam, **Settings → Securi
 **Refresh the Steam sign-in.** The saved token eventually expires, and deauthorizing devices or changing the password revokes it. The upload then fails with a sign-in error. To refresh it, on the maintainer's PC (SteamCMD is in `%LOCALAPPDATA%\steamcmd`; download it from [Valve](https://developer.valvesoftware.com/wiki/SteamCMD) if not):
 
 1. In PowerShell, run `& "$env:LOCALAPPDATA\steamcmd\steamcmd.exe" +login <account> +quit`. Enter the password and Steam Guard code if asked, and wait for it to exit.
-2. Copy the saved file to the clipboard as base64: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:LOCALAPPDATA\steamcmd\config\config.vdf")) | Set-Clipboard`.
-3. On GitHub, open **Settings → Environments → steam-workshop**, edit `STEAM_CONFIG_VDF`, paste, and save. Then clear the clipboard (for example, copy some other text).
-4. Re-run the failed `workshop` job from the release's workflow run.
+2. Replace the secret straight from the file, with no clipboard: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:LOCALAPPDATA\steamcmd\config\config.vdf")) | gh secret set STEAM_CONFIG_VDF --env steam-workshop --repo ctsquire/probably-stolen-mcp`. (Or in **Settings → Environments → steam-workshop**, edit `STEAM_CONFIG_VDF` and paste the base64 text.)
+3. Re-run the failed `workshop` job from the release's workflow run.
 
 `docs/gameplay.md` ships in the package because the server serves it as resources. Keep its `## ` headings stable: they are the resource URIs.
 
