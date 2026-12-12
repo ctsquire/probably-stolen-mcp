@@ -103,6 +103,7 @@ const cases: Case[] = [
   ['start_new_game', {}, 'new_game', { scenarioId: 'apprentice', difficultyId: 'normal', skipIntro: false, endless: false, perkIds: [] }],
   ['start_new_game', { scenarioId: 'fence', difficultyId: 'hard', skipIntro: true, endless: true, perkIds: ['saving', 'bad_lease'] }, 'new_game'],
   ['quit_game', { shopSession }, 'quit_game'],
+  ['quit_game', {}, 'quit_game'],
   ['select_outing_backpack', { shopSession, inventorySnapshot, itemId: 1 }, 'select_outing_backpack'],
   ['afterhours_action', { shopSession, action: 'visit_commissary' }, 'visit_commissary', { shopSession }],
   ['afterhours_action', { shopSession, action: 'return_to_shop', leaveGroundCount: 2 }, 'return_to_shop', { shopSession, leaveGroundCount: 2 }],

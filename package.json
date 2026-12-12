@@ -1,6 +1,6 @@
 {
   "name": "probably-stolen-mcp",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "description": "MCP server that lets Claude and other AI assistants play Probably Stolen and look things up on its wiki",
   "license": "MIT",
   "author": "Callum Squire",
@@ -10,7 +10,13 @@
   },
   "bugs": "https://github.com/ctsquire/probably-stolen-mcp/issues",
   "homepage": "https://github.com/ctsquire/probably-stolen-mcp#readme",
-  "keywords": ["mcp", "model-context-protocol", "probably-stolen", "claude", "game-mod"],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "probably-stolen",
+    "claude",
+    "game-mod"
+  ],
   "type": "module",
   "main": "dist/main.js",
   "bin": {
