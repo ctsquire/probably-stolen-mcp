@@ -8,14 +8,26 @@ name: Release
 # Each job gets only the permissions it needs. Dependency code (the build, lint and tests) runs only
 # in `verify`, which can read the repository but cannot publish or push. `publish` runs nothing but
 # npm on the tarball `verify` packed, and only `release` can write to the repository.
+#
+# `workshop` runs last and updates Steam Workshop item 3848134342 from the Workshop archive the
+# `windows` job built. It has no repository permissions and runs no repository or dependency code.
+# It trusts neither artifact: the archive must match the committed bridge/ hashes and preview, and
+# the upload file `verify` wrote must match a fixed layout. Its Steam secrets live in the
+# `steam-workshop` environment, which only v* tags may use, and only the upload step sees them.
+#
+# Running the workflow by hand (workflow_dispatch) is always a dry run, on any branch: it runs
+# `verify` and `windows`, skips npm and the GitHub release, and the `workshop` job checks the archive
+# and writes and prints the VDF without signing in to Steam or uploading.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: release
+  # Dry runs get their own group so they never queue behind or ahead of a real release.
+  group: ${{ github.event_name == 'push' && 'release' || format('release-dry-run-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -36,9 +48,14 @@ jobs:
       - name: Check the tag is on main and agrees with package.json and CHANGELOG
         id: version
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
-          test "$(node -p "require('./package.json').version")" = "$version" || { echo "::error::Tag $GITHUB_REF_NAME does not match package.json"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            version="${GITHUB_REF_NAME#v}"
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+            test "$(node -p "require('./package.json').version")" = "$version" || { echo "::error::Tag $GITHUB_REF_NAME does not match package.json"; exit 1; }
+          else
+            version="$(node -p "require('./package.json').version")"
+            echo "Dry run on $GITHUB_REF_NAME: using package.json version $version. Nothing will be published."
+          fi
           mkdir -p release
           bash .github/scripts/release-notes.sh "$version" > release/notes.md
           test -s release/notes.md || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
@@ -47,6 +64,14 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: node dist/main.js verify-bundle
+      - name: Write the Workshop upload file
+        # The workshop job extracts the archive to C:\workshop-upload, so it needs no Node or checkout.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: >-
+          node windows/workshop-vdf.ts --version "$VERSION"
+          --content C:/workshop-upload/content --preview C:/workshop-upload/content/preview.jpg
+          --notes release/notes.md --out release/workshop_item.vdf
       - name: Pack the package
         # Scripts already ran above; packing must not run them again.
         run: npm pack --ignore-scripts --pack-destination release
@@ -63,6 +88,7 @@ jobs:
 
   publish:
     needs: [verify, windows]
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       id-token: write # npm trusted publishing and provenance
@@ -92,6 +118,7 @@ jobs:
 
   release:
     needs: publish
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub release
@@ -117,3 +144,126 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" windows-connect/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file release/notes.md --verify-tag
           fi
+
+  workshop:
+    # Last, so a re-run for a tag already on npm and GitHub (both skipped above) only uploads to the
+    # Workshop. A dry run (workflow_dispatch) has no `release` to wait for.
+    needs: [verify, windows, release]
+    if: >-
+      !cancelled() && needs.verify.result == 'success' && needs.windows.result == 'success' &&
+      (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions: {}
+    # Only a real release uses the environment, so a dry run never sees the Steam secrets and needs
+    # no environment to exist.
+    environment: ${{ github.event_name == 'push' && 'steam-workshop' || '' }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Data only, at the tagged commit: the committed bridge record and the preview image. The
+      # artifacts below were made by jobs that ran dependency code, so they are checked against these.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: committed
+          persist-credentials: false
+          sparse-checkout: |
+            bridge/build-info.json
+            windows/workshop-preview.jpg
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-connect
+          path: windows-connect
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release
+          path: release
+      - name: Check the Workshop archive against the committed bridge and preview
+        run: |
+          $unpacked = 'C:\workshop-upload'
+          Expand-Archive windows-connect/probably-stolen-workshop.zip $unpacked
+          $archived = Get-Content "$unpacked/build-info.json" -Raw | ConvertFrom-Json
+          $committed = Get-Content committed/bridge/build-info.json -Raw | ConvertFrom-Json
+          $expected = [ordered]@{
+            'ProbablyStolenMcpBridge.dll' = $committed.dllSha256
+            'manifest.xml' = $committed.manifestSha256
+            'preview.jpg' = (Get-FileHash committed/windows/workshop-preview.jpg).Hash
+          }
+          $files = @(Get-ChildItem $unpacked -Recurse -Force -File)
+          if ($files.Count -ne (1 + $expected.Count)) { throw 'Unexpected files in the Workshop archive.' }
+          foreach ($name in $expected.Keys) {
+            $actual = (Get-FileHash "$unpacked/content/$name").Hash
+            if ($actual -ne $expected[$name]) { throw "Workshop content differs from the committed files at $name." }
+            Write-Output "$name SHA-256 $actual matches the committed files"
+          }
+          if ($archived.dllSha256 -ne $committed.dllSha256 -or $archived.manifestSha256 -ne $committed.manifestSha256) {
+            throw "The archive's build-info.json differs from bridge/build-info.json."
+          }
+          Write-Output "The archive's build-info.json agrees with bridge/build-info.json"
+      - name: Check the upload file
+        # Only the change note may vary, and it cannot contain a double quote, so nothing can add a
+        # key or point the upload at another folder.
+        run: |
+          $vdf = [IO.File]::ReadAllText((Resolve-Path release/workshop_item.vdf))
+          $layout = '\A"workshopitem"\n\{\n\t"appid"\t"4348910"\n\t"publishedfileid"\t"3848134342"\n' +
+            '\t"contentfolder"\t"C:/workshop-upload/content"\n\t"previewfile"\t"C:/workshop-upload/content/preview\.jpg"\n' +
+            '\t"changenote"\t"v' + [regex]::Escape($env:VERSION) + '\n[^"]*"\n\}\n\z'
+          if ($vdf -cnotmatch $layout) { throw 'release/workshop_item.vdf does not have the expected layout.' }
+          Write-Output 'Upload file has the expected layout:'
+          Write-Output $vdf
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+      - name: Install SteamCMD
+        # Valve publishes no checksum for the SteamCMD bootstrapper, and it updates itself on first
+        # run, so the download's SHA-256 is logged rather than pinned.
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'steamcmd.zip'
+          $steamcmd = Join-Path $env:RUNNER_TEMP 'steamcmd'
+          Invoke-WebRequest https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip -OutFile $zip
+          Write-Output "steamcmd.zip SHA-256 $((Get-FileHash $zip).Hash)"
+          Expand-Archive $zip $steamcmd
+          # The first run updates SteamCMD and may exit non-zero; the upload step checks its output.
+          & "$steamcmd/steamcmd.exe" +quit | Out-Host
+          if (-not (Test-Path "$steamcmd/steamcmd.exe")) { throw 'SteamCMD did not install.' }
+          exit 0
+      - name: Dry run
+        if: github.event_name != 'push'
+        run: |
+          Write-Output 'Dry run: would run steamcmd +login <account> +workshop_build_item release/workshop_item.vdf +quit'
+          Write-Output 'No Steam sign-in and no upload. Push a v* tag to publish.'
+      - name: Upload to Steam Workshop item 3848134342
+        if: github.event_name == 'push'
+        # The secrets reach this step only. The saved sign-in is written to SteamCMD's config folder
+        # and deleted again whatever happens; neither secret is printed.
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+        run: |
+          if (-not $env:STEAM_USERNAME -or -not $env:STEAM_CONFIG_VDF) {
+            throw 'The steam-workshop environment needs the STEAM_USERNAME and STEAM_CONFIG_VDF secrets.'
+          }
+          $steamcmd = Join-Path $env:RUNNER_TEMP 'steamcmd'
+          $configDir = Join-Path $steamcmd 'config'
+          $vdf = (Resolve-Path release/workshop_item.vdf).Path
+          try {
+            New-Item -ItemType Directory -Force $configDir | Out-Null
+            [IO.File]::WriteAllBytes((Join-Path $configDir 'config.vdf'), [Convert]::FromBase64String($env:STEAM_CONFIG_VDF))
+            # No password: SteamCMD signs in with the token saved in config.vdf. NoPromptForPassword
+            # makes an expired sign-in fail instead of waiting for input.
+            $output = & "$steamcmd/steamcmd.exe" +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 `
+              +login $env:STEAM_USERNAME +workshop_build_item $vdf +quit 2>&1 | ForEach-Object { "$_" }
+          } finally {
+            # The whole config folder: SteamCMD may write the refreshed sign-in to other files there.
+            Remove-Item $configDir -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          $output | Out-Host
+          # Case-sensitive: SteamCMD reports failures as "ERROR!" or "FAILED", and success as "Success."
+          # at the end of a line such as "Committing update...Success.".
+          $failed = $output | Select-String -CaseSensitive -Pattern 'ERROR!|FAILED|Login Failure|Cached credentials not found'
+          if ($failed -or -not ($output | Select-String -CaseSensitive -Pattern 'Success\.')) {
+            throw 'SteamCMD did not report a successful Workshop update. If the sign-in expired, see "Refresh the Steam sign-in" in docs/development.md.'
+          }
+          Write-Output 'Workshop item 3848134342 updated.'
+          exit 0

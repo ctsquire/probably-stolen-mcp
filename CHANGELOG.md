@@ -7,6 +7,7 @@ Notable changes to the MCP server and the in-game bridge. The server needs the b
 Bridge: version 31 or newer. Workshop users should update the subscribed item and restart the game.
 
 - `quit_game` works at the main menu, where there is no shop session (#93).
+- The release workflow now updates the Steam Workshop item from the version tag, so the Workshop gets the new bridge at the same time as npm and GitHub (#100).
 
 ## 0.16.0
 

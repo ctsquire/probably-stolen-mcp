@@ -36,9 +36,9 @@ The Windows packaging job builds a single x64 MCP bundle and exercises the extra
 
 The tag workflow also attaches `probably-stolen-workshop.zip`. Build `bridge/` with `build.ps1 -Bundle` against a Steam installation before tagging. On a Windows host with the recorded game build, run `./windows/verify-workshop-build.ps1 -GameDirectory '<Steam game folder>'` in PowerShell 7 from the release checkout. This recompiles the source against the installed game assemblies and compares the result with the bundled DLL after normalizing the compiler timestamp and module GUID.
 
-Extract the Workshop archive. Set the Steam uploader's content folder to the extracted `content/`, its preview to `content/preview.jpg`, and its existing item ID to `3848134342`. Submit the update manually using the Workshop publisher account. Keep the adjacent `build-info.json` with the release. It records the Steam build, compiler, and SHA-256 hashes of the DLL, manifest, and preview. The older v0.15.0 archive has a flat layout and requires the existing item preview.
+The tag workflow's last job, `workshop`, then uploads that archive to Workshop item `3848134342` (see [Steam Workshop upload](#steam-workshop-upload) below). The archive's `build-info.json` stays with the GitHub release. It records the Steam build, compiler, and SHA-256 hashes of the DLL, manifest, and preview. The older v0.15.0 archive has a flat layout and requires the existing item preview.
 
-Use [the player-facing Workshop description](../windows/workshop-description.bbcode) for the item's English listing. Keep its setup steps readable as plain text. Steam can remove external links from the displayed description. After Steam delivers the update, compare the subscribed copy from the release checkout using `./windows/stage-workshop.ps1 -OutputPath ../release/workshop-check.zip -SubscribedDirectory <installed-item-directory>`. Confirm that the game log records the expected Workshop item, bridge version and `running=True`. Verify the supported client on a clean Windows installation by subscribing through Steam, enabling the mod, approving file access, restarting, and checking `get_live_shop` at the main menu.
+Use [the player-facing Workshop description](../windows/workshop-description.bbcode) for the item's English listing. The upload does not change the title or description, so edit them on the item's page when the BBCode changes. Keep its setup steps readable as plain text. Steam can remove external links from the displayed description. After Steam delivers the update, compare the subscribed copy from the release checkout using `./windows/stage-workshop.ps1 -OutputPath ../release/workshop-check.zip -SubscribedDirectory <installed-item-directory>`. Confirm that the game log records the expected Workshop item, bridge version and `running=True`. Verify the supported client on a clean Windows installation by subscribing through Steam, enabling the mod, approving file access, restarting, and checking `get_live_shop` at the main menu.
 
 On 2026-12-04, the subscribed DLL and manifest for item 3848134342 matched the published v0.15.0 archive byte for byte. The C# rebuild matched on Steam build 26525552 with compiler 14.8.10001.0 after normalization. The game log recorded v0.27.0 running from the Workshop. Codex returned `bridgeVersion: 27` and `atMainMenu: true`. Claude Code registered the released Windows bundle in a fresh client configuration and reported a connected server. A direct MCP call through that registered command returned the same live result with an empty PATH. The host had an existing Steam installation.
 
@@ -51,12 +51,48 @@ The bridge still needs the game's `files` capability. Request and response bodie
 Releases are published by CI from a tag, not from your machine:
 
 1. If the bridge changed: raise `BridgeVersion` in `ProbablyStolenMcpBridge.cs` and `ModVersion` in `manifest.xml` together, run `npm run bundle-bridge` on Windows with the game installed, test it in the game, and commit the updated `bridge/` folder in the same pull request.
-2. Raise the version in `package.json`, `package-lock.json` and `src/version.ts`, and add a `## <version>` section to `CHANGELOG.md`. The tests fail if these disagree.
-3. Merge to `main`, then push a tag for that commit: `git tag v0.13.0` and `git push origin v0.13.0`.
+2. Raise the version in `package.json`, `package-lock.json` and `src/version.ts`, and add a `## <version>` section to `CHANGELOG.md`. The tests fail if these disagree. The section also becomes the Workshop change note.
+3. Before tagging, on Windows with the recorded game build installed, run `./windows/verify-workshop-build.ps1` as described above.
+4. Merge to `main`, then push a tag for that commit: `git tag v0.13.0` and `git push origin v0.13.0`.
+5. After the workflow finishes and Steam delivers the update, check the subscribed copy and the game log as described above. This stays manual, because it needs the game.
 
-The **Release** workflow (`.github/workflows/release.yml`) checks the tag against `package.json` and the CHANGELOG, and runs `npm publish`. That runs the type check, lint, tests and bundle check first. It then creates a GitHub release from the CHANGELOG section. Re-running it is safe: a version already on npm, or a release that already exists, is skipped.
+The **Release** workflow (`.github/workflows/release.yml`) checks the tag against `package.json` and the CHANGELOG, and runs `npm publish`. That runs the type check, lint, tests and bundle check first. It then creates a GitHub release from the CHANGELOG section, and finally updates the Steam Workshop item. Re-running it is safe: a version already on npm, or a release that already exists, is skipped. Re-running the Workshop job uploads the same archive again and adds another change note entry with the same text.
 
 npm authenticates the workflow through [trusted publishing](https://docs.npmjs.com/trusted-publishers), so there is no npm token or one-time password, and each version carries a provenance attestation linking it to the workflow run. This is set up once on npmjs.com: in the package's **Settings → Trusted Publisher**, choose GitHub Actions with owner `ctsquire`, repository `probably-stolen-mcp` and workflow `release.yml`.
+
+### Steam Workshop upload
+
+The `workshop` job runs on Windows after the GitHub release. It uses only the `probably-stolen-workshop.zip` that the `windows` job built and checked, and rebuilds nothing:
+
+1. The `verify` job writes the upload file with `windows/workshop-vdf.ts`. It is a `workshop_build_item` file in VDF (Valve's quoted key-value text format) with app `4348910`, item `3848134342`, the content folder `C:/workshop-upload/content`, its `preview.jpg`, and a change note made from the version's CHANGELOG section. It leaves out the title and description, so the listing text is not overwritten. VDF values cannot hold a double quote, so the change note shows double quotes as single quotes.
+2. The `workshop` job extracts the archive to `C:\workshop-upload` and checks the DLL and manifest against the SHA-256 hashes in the committed `bridge/build-info.json`, and the preview against the committed `windows/workshop-preview.jpg`. It also checks that the upload file has exactly the expected layout, so only the change note can differ.
+3. It installs SteamCMD (Valve's command-line Steam client) from Valve's download. Valve publishes no checksum, so the log records the download's SHA-256 instead.
+4. It restores the saved SteamCMD sign-in, runs `steamcmd +login <account> +workshop_build_item <vdf> +quit`, and deletes the sign-in file again. The job fails unless SteamCMD prints `Success.`.
+
+The upload uses the maintainer's own Steam account, which owns the item, through a sign-in token that SteamCMD saved on the maintainer's PC. No password is stored. The secrets are in a GitHub **environment** named `steam-workshop`:
+
+| Secret | Value |
+|---|---|
+| `STEAM_USERNAME` | The Steam sign-in name of the account that owns item `3848134342`. |
+| `STEAM_CONFIG_VDF` | SteamCMD's `config\config.vdf` after signing in on the maintainer's PC, base64-encoded. |
+
+**Keeping the token safe.** `STEAM_CONFIG_VDF` lets whoever holds it act as that Steam account until it is revoked, so it is fenced in several ways:
+
+- Only `v*` tags can use the environment (its deployment rule), and a required reviewer must approve each upload, so no branch, pull request or manual run can read the secrets.
+- A tag ruleset lets only the maintainer create, move or delete `v*` tags.
+- The `workshop` job has no repository permissions and runs no repository or dependency code. The archive and the upload file come from jobs that did run npm dependencies, so the job does not trust them: a tampered archive or an upload file pointed at another folder (for example, SteamCMD's own sign-in folder) is refused before the secrets are used. Only the upload step receives the secrets. It writes the token to SteamCMD's folder on the throwaway runner, deletes that folder after the upload even if the upload fails, and never prints either secret. GitHub masks secret values in logs as a second guard.
+- The dry run (below) never uses the environment.
+- Workflows from forks never receive secrets, and the environment rule would refuse them anyway.
+
+If the token may have leaked, revoke it at once: in Steam, **Settings → Security → Deauthorize all other devices** (or on the Steam website, **Account details → Manage Steam Guard → Deauthorize all other devices**). This signs out every saved sign-in, including SteamCMD on the PC and in CI. Then change the password, sign in again with SteamCMD and replace the secret as below.
+
+**Dry run.** In the repository's **Actions** tab, choose **Release → Run workflow**, pick a branch and run it. A manual run never publishes anything: it runs the checks and the Windows packaging, skips npm and the GitHub release, and the `workshop` job checks the archive, prints the upload file and installs SteamCMD, but does not sign in or upload.
+
+**Refresh the Steam sign-in.** The saved token eventually expires, and deauthorizing devices or changing the password revokes it. The upload then fails with a sign-in error. To refresh it, on the maintainer's PC (SteamCMD is in `%LOCALAPPDATA%\steamcmd`; download it from [Valve](https://developer.valvesoftware.com/wiki/SteamCMD) if not):
+
+1. In PowerShell, run `& "$env:LOCALAPPDATA\steamcmd\steamcmd.exe" +login <account> +quit`. Enter the password and Steam Guard code if asked, and wait for it to exit.
+2. Replace the secret straight from the file, with no clipboard: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:LOCALAPPDATA\steamcmd\config\config.vdf")) | gh secret set STEAM_CONFIG_VDF --env steam-workshop --repo ctsquire/probably-stolen-mcp`.
+3. Re-run the failed `workshop` job from the release's workflow run.
 
 `docs/gameplay.md` ships in the package because the server serves it as resources. Keep its `## ` headings stable: they are the resource URIs.
 
