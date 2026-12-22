@@ -2,11 +2,13 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
-## Unreleased
+## 0.17.0
 
-Bridge: version 33 is bundled; the server still accepts version 31. The bridge changes below were checked against the game's code and compiled, but not yet played.
+Bridge: version 33 is bundled; the server still accepts version 31. Workshop users should update the subscribed item, approve the mod again in the Mods menu and restart the game. The game now also asks for network access ("Access the internet"): the mod uses it to listen for AI apps on this PC only.
 
-- Prototype: the mod itself answers MCP clients at `http://127.0.0.1:43489/mcp` while the game runs, with `get_live_shop` and `list_live_inventory` only. It needs the game's network permission. The separate server works as before.
+This version was checked in game 1.0.1.5 at the main menu. The fixes to play below were checked against the game's code, but not yet played.
+
+- Early preview: AI apps can connect straight to the mod at `http://127.0.0.1:43489/mcp` while the game runs. It has only `get_live_shop` and `list_live_inventory` so far, so keep using the separate server to play.
 - `return_to_shop` no longer presses Confirm when the game shows no popup. With only the found hidden stash on the ground, that ran the last popup's action, such as dismantling a machine after the player answered No. `groundStacks` no longer counts the stash.
 - After `end_day`, other actions wait until the night is saved. A second `end_day` during the half-second fade ran two nights, and leaving could lose the night.
 - `end_day` checks the cost of tonight's services again after the game reprices them, so it no longer overspends when a Current Converter changed after closing.
