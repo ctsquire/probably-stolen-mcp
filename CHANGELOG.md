@@ -2,6 +2,12 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## Unreleased
+
+- `get_install_info` says when `PROBABLY_STOLEN_GAME_DIR` names a folder without the game, and how to fix it.
+- Wiki lookups explain a reply that stalls or breaks off partway.
+- The README covers a client entry that runs a deleted file, and `npx` run inside a checkout of this repository.
+
 ## 0.16.1
 
 Bridge: version 31 or newer. Workshop users should update the subscribed item and restart the game.

@@ -196,7 +196,14 @@ export function createWiki({ fetch: fetchImpl = fetch, timeoutMs = 12_000 }: Wik
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
       throw new Error(`The Probably Stolen Wiki did not return data (HTTP ${String(response.status)}). Try again or open ${wikiUrl}.`);
     }
-    const data: unknown = await response.json();
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
+      signal?.throwIfAborted();
+      if (timeout.aborted) throw new Error('The Probably Stolen Wiki took too long to respond.');
+      throw new Error('The Probably Stolen Wiki sent an incomplete or invalid reply. Try again.');
+    }
     const apiError = apiErrorSchema.safeParse(data);
     if (apiError.success && apiError.data.error.code !== 'missingtitle') {
       throw new Error(`The Probably Stolen Wiki could not complete the request (${apiError.data.error.code}).`);
