@@ -46,10 +46,19 @@ namespace ProbablyStolenMcpBridge
                         return false;
                     }
                     int stock = item.StockCount;
+                    int unitsOnGround = GroundUnits();
                     data.BuyItem(item.identifier);
                     if (CommissaryUIManager.Instance != null) CommissaryUIManager.Instance.RefreshUI();
                     if (item.StockCount != stock - 1) { reply.message = "The game did not complete the purchase."; return false; }
                     reply.commissaryItems = Rows(data);
+                    // The game takes the tokens before it looks for room, and drops the item without a word if there is none.
+                    if (GroundUnits() <= unitsOnGround)
+                    {
+                        reply.actionMayHaveRun = true;
+                        reply.message = "The game charged " + item.price + " tokens for " + NameOf(item.identifier) +
+                            " but had no room for it on the after-hours ground, so it was lost. Pack the ground items before buying anything else.";
+                        return false;
+                    }
                     reply.message = "Bought " + NameOf(item.identifier) + ". It is on the after-hours ground: pack it into a pocket or backpack before returning.";
                     return true;
 
@@ -70,6 +79,16 @@ namespace ProbablyStolenMcpBridge
                         : "Cashed in winning lottery tickets for " + (store.playerCash - cash) + " credits.";
                     return true;
             }
+        }
+
+        private static int GroundUnits()
+        {
+            var entry = EmporiumEntry.Instance;
+            int units = 0;
+            if (entry == null || entry.afterhourInventory == null) return 0;
+            foreach (var item in entry.afterhourInventory.childItems)
+                if (item != null) units += item.unitCount;
+            return units;
         }
 
         private static CommissaryItemRow[] Rows(CommissaryData data)

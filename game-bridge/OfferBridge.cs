@@ -155,15 +155,24 @@ namespace ProbablyStolenMcpBridge
                 if (!wanted)
                 { reply.message = "Other goods are already on the scale and would be taken too. Include them or move them back first."; return false; }
             }
+            var moved = new List<Offer>();
             foreach (var offer in chosen)
             {
                 if (ReferenceEquals(offer.Item.parentInventory, scale)) continue;
                 var slot = scale.TryFindOneValidInventorySlot(offer.Item);
                 if (scale.IsInsertLocked() || slot == null || slot.targetItem != null || !ReferenceEquals(slot.inventory, scale) ||
                     slot.numTransfer < offer.Quantity || offer.Item.MaxNumRemove() < offer.Quantity)
-                { reply.message = "The scale has no room for " + offer.Item.GetDisplayName(true) + ". Take fewer goods at a time."; return false; }
+                {
+                    reply.message = "The scale has no room for " + offer.Item.GetDisplayName(true) + ". Take fewer goods at a time." + PutBack(moved, scale, reply);
+                    return false;
+                }
                 if (slot.TryAcceptOnce(offer.Quantity) != offer.Quantity)
-                { reply.message = "The game did not move all of " + offer.Item.GetDisplayName(true) + " onto the scale. Read the live shop again."; return false; }
+                {
+                    reply.actionMayHaveRun = true;
+                    reply.message = "The game did not move all of " + offer.Item.GetDisplayName(true) + " onto the scale. Read the live shop again." + PutBack(moved, scale, reply);
+                    return false;
+                }
+                moved.Add(offer);
             }
 
             int before = order.rewardAllowance;
@@ -177,6 +186,26 @@ namespace ProbablyStolenMcpBridge
             reply.message = "Took " + chosen.Count + " goods worth " + total + " credits; " + order.rewardAllowance +
                 " credits of reward left. Dismiss the customer when done; anything not taken is lost.";
             return true;
+        }
+
+        /// <summary>
+        /// Returns goods this request already moved onto the scale to the counter: nothing else can move
+        /// them back, and they would block choosing other goods. Says what stayed, if anything did.
+        /// </summary>
+        private static string PutBack(List<Offer> moved, GameInventory scale, BridgeReply reply)
+        {
+            var left = new List<string>();
+            foreach (var offer in moved)
+            {
+                if (!ReferenceEquals(offer.Item.parentInventory, scale)) continue;
+                var slot = offer.Source.TryFindOneValidInventorySlot(offer.Item);
+                if (slot == null || slot.targetItem != null || !ReferenceEquals(slot.inventory, offer.Source) ||
+                    slot.numTransfer < offer.Quantity || slot.TryAcceptOnce(offer.Quantity) != offer.Quantity)
+                    left.Add(offer.Item.GetDisplayName(true));
+            }
+            if (left.Count == 0) return moved.Count == 0 ? "" : " The other goods already moved were put back.";
+            reply.actionMayHaveRun = true;
+            return " Still on the scale: " + string.Join(", ", left.ToArray()) + ". Include them in the next pick.";
         }
 
         private static bool SameItems(List<Offer> left, List<Offer> right)

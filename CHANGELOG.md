@@ -4,6 +4,15 @@ Notable changes to the MCP server and the in-game bridge. The server needs the b
 
 ## Unreleased
 
+Bridge: version 32 is bundled; the server still accepts version 31. The bridge changes below were checked against the game's code and compiled, but not yet played.
+
+- `return_to_shop` no longer presses Confirm when the game shows no popup. With only the found hidden stash on the ground, that ran the last popup's action, such as dismantling a machine after the player answered No. `groundStacks` no longer counts the stash.
+- After `end_day`, other actions wait until the night is saved. A second `end_day` during the half-second fade ran two nights, and leaving could lose the night.
+- `end_day` checks the cost of tonight's services again after the game reprices them, so it no longer overspends when a Current Converter changed after closing.
+- `use_item` and `use_item_on_item` answer No to a confirmation the item opens and report it. Before, they said the item was used and left the popup open. `use_item` no longer activates a machine to cancel its running job.
+- `commissary_action` reports a purchase the game charged for but had no room to place.
+- `take_gun_reward` puts goods back on the counter when the rest do not fit on the scale.
+- If a game update breaks the bridge's version check, replies carry a warning. Before, every request timed out.
 - `get_install_info` says when `PROBABLY_STOLEN_GAME_DIR` names a folder without the game, and how to fix it.
 - Wiki lookups explain a reply that stalls or breaks off partway.
 - The README covers a client entry that runs a deleted file, and `npx` run inside a checkout of this repository.

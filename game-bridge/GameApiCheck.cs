@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace ProbablyStolenMcpBridge
 {
@@ -21,11 +23,21 @@ namespace ProbablyStolenMcpBridge
         {
             get
             {
-                if (warnings == null) warnings = Check();
+                if (warnings != null) return warnings;
+                // Every reply carries this text, error replies included. A type or overload changed by a game
+                // update makes Check itself throw, which would otherwise leave every request unanswered.
+                try { warnings = Check(); }
+                catch (Exception error)
+                {
+                    warnings = "The bridge could not check this game version (" + error.GetType().Name +
+                        "), so some replies may be wrong. Update the bridge for this game version.";
+                }
                 return warnings;
             }
         }
 
+        // Not inlined, so a missing game type fails inside the caller's try block.
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static string Check()
         {
             var missing = new List<string>();

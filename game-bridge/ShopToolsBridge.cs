@@ -188,13 +188,16 @@ namespace ProbablyStolenMcpBridge
             if (item == null) { reply.message = "Read the live inventory again and choose an item from it."; return false; }
             if (store.lockAllFlag > 0 || store.lockAllInventoryFlag > 0)
             { reply.message = "The game is not ready to use items right now."; return false; }
+            if (ConfirmationGuard.Blocks(reply)) return false;
             string name = item.GetDisplayName(true);
             // Same order as double-clicking an item (ItemMouseDoubleClickHandler.ClickAction): activate,
-            // otherwise a use behaviour, otherwise toggle.
-            if (item.MayActivateSlotItem() && item.CanActivateSlotItem()) item.ActivateSlotItem();
+            // otherwise a use behaviour, otherwise toggle. Like the game, do not activate a machine whose
+            // activation would cancel the job it is running.
+            if (!MachineHelper.HasCancelAction(item) && item.MayActivateSlotItem() && item.CanActivateSlotItem()) item.ActivateSlotItem();
             else if (behaviours != null && behaviours.MayUse(item) && behaviours.CanUse(item)) behaviours.Use(item);
             else if (item.MayToggleSlotItem() && item.CanToggleSlotItem()) item.ToggleSlotItem();
             else { reply.message = name + " cannot be used on its own right now."; return false; }
+            if (ConfirmationGuard.Decline(reply, name)) return false;
             reply.message = "Used " + name + ". Read the live shop (testerOpen, dialogue) and inventory for the result.";
             return true;
         }
