@@ -381,3 +381,44 @@ describe('game version contract with the C# bridge', () => {
     assert.ok(csharp.indexOf('if (actionName == "pay rent choice")') < gate, 'rent is priced without compiler-generated names');
   });
 });
+
+/** The bridge only runs inside the game, so these hold the order of its save guards in the source. */
+describe('save guards in the C# bridge', () => {
+  const bridgeSource = (name: string): Promise<string> => readFile(new URL(`../game-bridge/${name}`, import.meta.url), 'utf8');
+
+  function assertOrder(text: string, ...steps: string[]): void {
+    let from = 0;
+    for (const step of steps) {
+      const at = text.indexOf(step, from);
+      assert.ok(at >= 0, `expected "${step}" after the previous step`);
+      from = at + step.length;
+    }
+  }
+
+  it('confirms leaving loot only when the game asked about loose items', async () => {
+    const csharp = await bridgeSource('AfterhoursBridge.cs');
+    assertOrder(csharp, 'bool asks = HiddenStashHelper.HasLooseItemsOnGround();', 'map.Return();',
+      'if (asks && ConfirmationGuard.IsOpen) confirmation.ConfirmButtonPressed();');
+    assert.equal(csharp.split('ConfirmButtonPressed()').length, 2, 'nothing else may press Confirm');
+  });
+
+  it('prices services after opening the end-of-day screen and marks the night as running before pressing End Day', async () => {
+    const csharp = await bridgeSource('ProbablyStolenMcpBridge.cs');
+    assertOrder(csharp, 'case "sleep":', 'bed.OnClick();', 'int servicesCost = ShopToolsBridge.ServicesTotal(store);',
+      'if (servicesCost > store.playerCash)', 'sleepUntil = Time.unscaledTime', 'OnEndDayButtonClick();');
+  });
+
+  it('refuses every action but the status box while the night is being saved', async () => {
+    const csharp = await bridgeSource('ProbablyStolenMcpBridge.cs');
+    assertOrder(csharp, 'if (IsSleeping(store) && request.command != "set_game_status")', 'switch (request.command)', 'case "quit_game":');
+  });
+
+  it('declines a popup before reporting an item as used', async () => {
+    assertOrder(await bridgeSource('InventoryBridge.cs'), 'ConfirmationGuard.Blocks(reply)', 'tool.Target(subject)', 'ConfirmationGuard.Decline(reply', 'reply.ok = true;');
+    assertOrder(await bridgeSource('ShopToolsBridge.cs'), 'ConfirmationGuard.Blocks(reply)', 'item.ActivateSlotItem()', 'ConfirmationGuard.Decline(reply', '"Used "');
+  });
+
+  it('answers with a warning when the game version check itself fails', async () => {
+    assertOrder(await bridgeSource('GameApiCheck.cs'), 'try { warnings = Check(); }', 'catch (Exception error)', 'MethodImplOptions.NoInlining', 'private static string Check()');
+  });
+});

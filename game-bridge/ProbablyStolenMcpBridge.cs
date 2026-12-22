@@ -39,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 31;
+        private const int BridgeVersion = 33;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -67,15 +67,63 @@ namespace ProbablyStolenMcpBridge
         /// <summary>Request files that could not be read or deleted, logged once each until the next cleanup.</summary>
         private readonly HashSet<string> unreadableRequests = new HashSet<string>();
 
+        /// <summary>Until when a requested sleep counts as under way, if the shop never leaves CLOSED.</summary>
+        private float sleepUntil;
+
+        private McpServer mcpServer;
+
+        /// <summary>
+        /// The game saves the night at the end of a half-second fade, with nothing locked and the shop still
+        /// CLOSED. Sleeping again would run a second night; leaving could lose this one.
+        /// </summary>
+        private bool IsSleeping(PlayerStore store)
+        {
+            if (sleepUntil > 0f && (Time.unscaledTime >= sleepUntil || store.storeState.ToString() != "CLOSED")) sleepUntil = 0f;
+            return sleepUntil > 0f;
+        }
+
         private void OnEnable()
         {
             ModHook.OnGameLoadedLate += BeginShopSession;
             ModHelper.WriteModDataFileText(ModId, "bridge-version.txt", BridgeVersion.ToString());
             CleanUpStaleFiles();
+            StartMcpServer();
+        }
+
+        /// <summary>Prototype: answers AI apps directly on 127.0.0.1. The file bridge keeps working if this cannot start.</summary>
+        private void StartMcpServer()
+        {
+            try
+            {
+                var starting = new McpServer(McpServer.DefaultPort, "0." + N(BridgeVersion) + ".0", McpTools.Definitions, CallMcpTool,
+                    error => { if (Log != null) Log.Error(error); });
+                starting.Start();
+                mcpServer = starting;
+            }
+            catch (Exception error)
+            {
+                // Usually another program, or a second copy of the game, holds the port.
+                if (Log != null) Log.Error(error);
+            }
+        }
+
+        private McpToolReply CallMcpTool(string tool, Newtonsoft.Json.Linq.JObject arguments)
+        {
+            string command, query;
+            int limit, offset;
+            string problem = McpTools.Read(tool, arguments, out command, out query, out limit, out offset);
+            if (problem != null) return new McpToolReply { Text = problem, IsError = true };
+            var reply = Execute(new BridgeRequest
+            {
+                version = ReadProtocolVersion, id = Guid.NewGuid().ToString("N"), command = command, query = query, limit = limit, offset = offset,
+            });
+            return new McpToolReply { Text = SerializeReply(reply), IsError = !reply.ok };
         }
 
         private void OnDisable()
         {
+            if (mcpServer != null) mcpServer.Stop();
+            mcpServer = null;
             ModHook.OnGameLoadedLate -= BeginShopSession;
             statusOverlay.Clear();
         }
@@ -99,6 +147,7 @@ namespace ProbablyStolenMcpBridge
         {
             previousCustomer = null;
             customerToken = "";
+            sleepUntil = 0f;
             inventory.Invalidate();
             afterhours.Reset();
             statusOverlay.Clear();
@@ -118,6 +167,7 @@ namespace ProbablyStolenMcpBridge
         private void Update()
         {
             statusOverlay.Tick();
+            if (mcpServer != null) mcpServer.Tick();
             if (Time.unscaledTime < nextPoll) return;
             nextPoll = Time.unscaledTime + 0.02f; // about once a frame; a request waits at most ~20 ms
             if (Time.unscaledTime >= nextCleanup) CleanUpStaleFiles();
@@ -516,6 +566,8 @@ namespace ProbablyStolenMcpBridge
 
             if (reply.outingInTransit && request.command != "quit_game" && request.command != "set_game_status")
             { reply.message = "Wait for the outing transition to finish."; return reply; }
+            if (IsSleeping(store) && request.command != "set_game_status")
+            { reply.message = "The night is being saved. Read the live shop until shopState is no longer CLOSED."; return reply; }
             if (reply.runEnded && request.command != "quit_game" && request.command != "set_game_status" &&
                 request.command != "return_to_menu" && request.command != "continue_playing" && request.command != "exit_to_menu")
             { reply.message = "The run has ended (" + reply.endingId + "). Use continue_playing or return_to_main_menu."; return reply; }
@@ -719,6 +771,16 @@ namespace ProbablyStolenMcpBridge
                     if (bed == null || EndOfDayUIManager.Instance == null) { reply.message = "Bed or end-of-day interface is unavailable."; return reply; }
                     bed.OnClick();
                     if (!EndOfDayUIManager.Instance.IsOpen) { reply.message = "The end-of-day screen did not open."; return reply; }
+                    // Opening the screen prices some services again (a Current Converter changed after closing).
+                    int servicesCost = ShopToolsBridge.ServicesTotal(store);
+                    if (servicesCost > store.playerCash)
+                    {
+                        EndOfDayUIManager.Instance.CloseUI(true);
+                        reply.message = "Tonight's services now cost " + servicesCost + " but you have " + store.playerCash +
+                            ". Switch some off with set_nightly_service first.";
+                        return reply;
+                    }
+                    sleepUntil = Time.unscaledTime + 10f;
                     EndOfDayUIManager.Instance.OnEndDayButtonClick();
                     reply.message = "Requested sleep and the nightly save.";
                     break;
@@ -936,7 +998,7 @@ namespace ProbablyStolenMcpBridge
             reply.statusText = statusOverlay.Message;
             reply.statusVisible = statusOverlay.IsVisible;
             reply.canSleep = reply.shopState == "CLOSED" && reply.outingLocation.Length == 0 &&
-                !reply.outingInTransit && store.lockAllFlag <= 0 && EndOfDayUIManager.Instance != null;
+                !reply.outingInTransit && store.lockAllFlag <= 0 && EndOfDayUIManager.Instance != null && !IsSleeping(store);
         }
     }
 

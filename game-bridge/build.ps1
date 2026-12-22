@@ -58,6 +58,7 @@ $references = @(
     'UnityEngine.JSONSerializeModule.dll',
     'UnityEngine.ScreenCaptureModule.dll',
     'UnityEngine.ImageConversionModule.dll',
+    'Newtonsoft.Json.dll',
     'netstandard.dll'
 ) | ForEach-Object {
     $assembly = Join-Path $managed $_

@@ -116,11 +116,14 @@ export function openInstall({ gameDirectory, findSteam = findSteamDirectory, fin
         isFile(infoPath),
       ]);
       const { studio, game } = metadataFound ? await readMetadata(infoPath) : { studio: null, game: null };
+      const recognized = executableFound && game === 'Probably Stolen';
+      const staleSetting = !recognized && configured !== null;
       return {
         configured: true,
         directorySource: configured !== null ? 'environment' : 'steam',
+        ...(staleSetting ? { message: `PROBABLY_STOLEN_GAME_DIR does not name a Probably Stolen install: "${directory}". Correct it in the MCP client's server entry, or remove it to find the game through Steam.` } : {}),
         directory,
-        recognized: executableFound && game === 'Probably Stolen',
+        recognized,
         game,
         studio,
         ...shared,

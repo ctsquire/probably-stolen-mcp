@@ -51,7 +51,9 @@ namespace ProbablyStolenMcpBridge
             reply.majorWoundChancePercent = 0;
 
             if (map == null || entry == null || entry.afterhourInventory == null || reply.outingLocation.Length == 0) return;
-            reply.groundStacks = entry.afterhourInventory.childItems.Count;
+            // The discovered hidden stash is a fixture of the Dumping Ground, not loot that would be lost.
+            foreach (var item in entry.afterhourInventory.childItems)
+                if (!HiddenStashHelper.IsStash(item)) reply.groundStacks++;
             bool ready = !reply.outingInTransit && store.lockAllFlag <= 0 && !IsDragging();
             reply.canReturnToShop = ready;
             if (reply.outingLocation != DumpingGround) return;
@@ -124,8 +126,11 @@ namespace ProbablyStolenMcpBridge
                     var confirmation = GenericConfirmationUIManager.Instance;
                     if (reply.groundStacks > 0 && confirmation == null)
                     { reply.message = "The game cannot confirm leaving loot behind right now."; return false; }
+                    // The game asks only when loose items would be left. Without that popup, Confirm would run
+                    // whatever the last popup in this session was about, such as dismantling a machine.
+                    bool asks = HiddenStashHelper.HasLooseItemsOnGround();
                     map.Return();
-                    if (reply.groundStacks > 0) confirmation.ConfirmButtonPressed();
+                    if (asks && ConfirmationGuard.IsOpen) confirmation.ConfirmButtonPressed();
                     transitionUntil = Time.unscaledTime + 1f;
                     reply.message = "Requested return to the shop. Read the live shop to verify arrival.";
                     return true;

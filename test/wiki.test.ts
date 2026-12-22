@@ -177,6 +177,23 @@ describe('wiki client', () => {
     await assert.rejects(createWiki({ fetch: unexpected.fetch }).search('x', 1), /unexpected search response/);
   });
 
+  it('explains a reply whose body stalls or breaks off', async () => {
+    const headers = { 'content-type': 'application/json' };
+    const stalled: typeof fetch = (_input, init) => Promise.resolve(new Response(new ReadableStream({
+      start(controller) { init?.signal?.addEventListener('abort', () => { controller.error(init.signal?.reason); }); },
+    }), { headers }));
+    // The wiki's own timer does not keep the process alive, so hold it open while the body stalls.
+    const alive = setTimeout(() => undefined, 5_000);
+    try {
+      await assert.rejects(createWiki({ fetch: stalled, timeoutMs: 20 }).search('x', 1), /took too long to respond/);
+    } finally {
+      clearTimeout(alive);
+    }
+
+    const broken: typeof fetch = () => Promise.resolve(new Response('{"query":', { headers }));
+    await assert.rejects(createWiki({ fetch: broken }).search('x', 1), /incomplete or invalid reply/);
+  });
+
   it('reports network failures and passes cancellation through', async () => {
     const offline: typeof fetch = () => Promise.reject(new TypeError('fetch failed'));
     await assert.rejects(createWiki({ fetch: offline }).search('x', 1), /Could not reach the Probably Stolen Wiki/);

@@ -51,7 +51,9 @@ To update, close the game and run `npx -y probably-stolen-mcp@latest install` ag
 
 | If you see | What to check |
 | --- | --- |
-| The client can't start the server | Run `node --version` (22.18 or newer). In Claude Code, run `claude mcp list` and start a new chat. |
+| The client can't start the server | Run `node --version` (22.18 or newer). In Claude Code, run `claude mcp list` and start a new chat. Claude Desktop keeps its own server list, which its Code tab also uses: open **Settings → Developer** to see the server's log. |
+| `Cannot find module` in the server's log | The client's entry runs a file that was moved or deleted. Replace the entry with the one [below](#connect-to-claude-desktop). |
+| `'probably-stolen-mcp' is not recognized` | `npx` was run inside a checkout of this repository, where it looks for a local copy. Run it from another folder, or run `npm run build` and `node dist/main.js`. |
 | `install` cannot find the game | Set `PROBABLY_STOLEN_GAME_DIR` to the folder containing `Probably Stolen.exe` (in Steam: **Properties → Installed Files → Browse**) and run it again. |
 | `install` says to close the game | The game keeps the mod open while it runs. Quit it and run `install` again. |
 | `npm` or `npx` "cannot be loaded because running scripts is disabled" | Use `npx.cmd` instead of `npx` in PowerShell. |

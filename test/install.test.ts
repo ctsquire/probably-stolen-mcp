@@ -101,6 +101,15 @@ describe('install', () => {
     assert.equal(info.game, null);
   });
 
+  it('says how to fix a configured game folder that no longer exists', async () => {
+    const directory = join(root, 'moved-away');
+    const info = await openInstall({ gameDirectory: directory, findSteam: noSteam }).info();
+    assert.equal(info.recognized, false);
+    assert.equal(info.directorySource, 'environment');
+    assert.match(info.message ?? '', /PROBABLY_STOLEN_GAME_DIR does not name/);
+    assert.ok(info.message?.includes(directory));
+  });
+
   it('reads achievements from Steam without a game folder', async () => {
     const steam = join(root, 'steam-only');
     await writeSteam(steam);

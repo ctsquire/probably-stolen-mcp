@@ -185,11 +185,13 @@ namespace ProbablyStolenMcpBridge
                 return;
             }
 
+            if (ConfirmationGuard.Blocks(reply)) return;
             Invalidate();
             // Same order as a drop: item behaviours first, then the item's own target handler if it still applies.
             var behaviours = ItemBehaviourManager.current;
             if (behaviours != null) behaviours.Target(tool, subject);
-            if (tool.MayTarget(subject) && tool.CanTarget(subject)) tool.Target(subject);
+            if (!ConfirmationGuard.IsOpen && tool.MayTarget(subject) && tool.CanTarget(subject)) tool.Target(subject);
+            if (ConfirmationGuard.Decline(reply, source.Name)) return;
             reply.ok = true;
             reply.message = "Used " + source.Name + " on " + reply.destinationName + ". Read the live inventory or tank to check the result.";
         }
