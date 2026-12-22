@@ -39,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 32;
+        private const int BridgeVersion = 33;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -70,6 +70,8 @@ namespace ProbablyStolenMcpBridge
         /// <summary>Until when a requested sleep counts as under way, if the shop never leaves CLOSED.</summary>
         private float sleepUntil;
 
+        private McpServer mcpServer;
+
         /// <summary>
         /// The game saves the night at the end of a half-second fade, with nothing locked and the shop still
         /// CLOSED. Sleeping again would run a second night; leaving could lose this one.
@@ -85,10 +87,43 @@ namespace ProbablyStolenMcpBridge
             ModHook.OnGameLoadedLate += BeginShopSession;
             ModHelper.WriteModDataFileText(ModId, "bridge-version.txt", BridgeVersion.ToString());
             CleanUpStaleFiles();
+            StartMcpServer();
+        }
+
+        /// <summary>Prototype: answers AI apps directly on 127.0.0.1. The file bridge keeps working if this cannot start.</summary>
+        private void StartMcpServer()
+        {
+            try
+            {
+                var starting = new McpServer(McpServer.DefaultPort, "0." + N(BridgeVersion) + ".0", McpTools.Definitions, CallMcpTool,
+                    error => { if (Log != null) Log.Error(error); });
+                starting.Start();
+                mcpServer = starting;
+            }
+            catch (Exception error)
+            {
+                // Usually another program, or a second copy of the game, holds the port.
+                if (Log != null) Log.Error(error);
+            }
+        }
+
+        private McpToolReply CallMcpTool(string tool, Newtonsoft.Json.Linq.JObject arguments)
+        {
+            string command, query;
+            int limit, offset;
+            string problem = McpTools.Read(tool, arguments, out command, out query, out limit, out offset);
+            if (problem != null) return new McpToolReply { Text = problem, IsError = true };
+            var reply = Execute(new BridgeRequest
+            {
+                version = ReadProtocolVersion, id = Guid.NewGuid().ToString("N"), command = command, query = query, limit = limit, offset = offset,
+            });
+            return new McpToolReply { Text = SerializeReply(reply), IsError = !reply.ok };
         }
 
         private void OnDisable()
         {
+            if (mcpServer != null) mcpServer.Stop();
+            mcpServer = null;
             ModHook.OnGameLoadedLate -= BeginShopSession;
             statusOverlay.Clear();
         }
@@ -132,6 +167,7 @@ namespace ProbablyStolenMcpBridge
         private void Update()
         {
             statusOverlay.Tick();
+            if (mcpServer != null) mcpServer.Tick();
             if (Time.unscaledTime < nextPoll) return;
             nextPoll = Time.unscaledTime + 0.02f; // about once a frame; a request waits at most ~20 ms
             if (Time.unscaledTime >= nextCleanup) CleanUpStaleFiles();

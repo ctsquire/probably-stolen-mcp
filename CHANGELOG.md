@@ -4,8 +4,9 @@ Notable changes to the MCP server and the in-game bridge. The server needs the b
 
 ## Unreleased
 
-Bridge: version 32 is bundled; the server still accepts version 31. The bridge changes below were checked against the game's code and compiled, but not yet played.
+Bridge: version 33 is bundled; the server still accepts version 31. The bridge changes below were checked against the game's code and compiled, but not yet played.
 
+- Prototype: the mod itself answers MCP clients at `http://127.0.0.1:43489/mcp` while the game runs, with `get_live_shop` and `list_live_inventory` only. It needs the game's network permission. The separate server works as before.
 - `return_to_shop` no longer presses Confirm when the game shows no popup. With only the found hidden stash on the ground, that ran the last popup's action, such as dismantling a machine after the player answered No. `groundStacks` no longer counts the stash.
 - After `end_day`, other actions wait until the night is saved. A second `end_day` during the half-second fade ran two nights, and leaving could lose the night.
 - `end_day` checks the cost of tonight's services again after the game reprices them, so it no longer overspends when a Current Converter changed after closing.
