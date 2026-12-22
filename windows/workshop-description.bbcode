@@ -1,27 +1,11 @@
-Let an AI assistant mind the counter in Probably Stolen. Serve customers, haggle, manage stock and scavenge after hours.
+Let an AI assistant run your shop: serve customers, haggle, manage stock and scavenge. Windows only.
 
-You need Windows x64 and one of these AI apps on the same PC: Claude Desktop, Claude Code or Codex. Subscribing installs the mod. You then connect your AI app once.
+1. Subscribe, enable the mod in the game's Mods menu, approve file access and restart the game.
 
-[b]Step 1: turn on the mod[/b]
-Subscribe here. In the game's Mods menu, enable Probably Stolen MCP Bridge and approve file access. Restart the game through Steam and leave it at the main menu.
+2. Connect your AI app once:
+- Claude Desktop: on GitHub, open the latest release of ctsquire/probably-stolen-mcp. Download probably-stolen-win-x64.mcpb and open it with Claude Desktop.
+- Claude Code or Codex: paste "Connect this app to Probably Stolen. Follow docs/connect-windows.md in the GitHub project ctsquire/probably-stolen-mcp."
 
-[b]Step 2: connect your AI app (choose one)[/b]
+3. In a new chat, ask "Am I at the main menu in Probably Stolen?"
 
-[b]Claude Desktop:[/b] On GitHub, find the project ctsquire/probably-stolen-mcp and open its latest release. Download probably-stolen-win-x64.mcpb, open it with Claude Desktop and click Install.
-
-[b]Claude Code or Codex:[/b] Paste this into the app:
-
-Connect this app to my Probably Stolen game. Use the GitHub project ctsquire/probably-stolen-mcp and follow docs/connect-windows.md in it. Then call get_live_shop and tell me if I'm at the main menu.
-
-The download includes everything the connection needs, so you do not have to install Node.js. Other projects have similar names: check that it says ctsquire.
-
-[b]Step 3: check it works[/b]
-Open a new chat and ask: Use get_live_shop. Am I at the main menu?
-A connected game reports atMainMenu: true.
-
-[b]If it does not connect[/b]
-- The tool is missing: restart the AI app and open a new chat.
-- The game does not respond: check the mod is enabled in the Mods menu, then restart the game through Steam.
-- You installed the mod by hand before: the game uses that copy instead of this one. Close the game and move the ProbablyStolenMcpBridge folder out of the game's Mods folder.
-
-The mod uses local files for game commands and requested screenshots. Sleeping saves your game as usual. This is an unofficial fan project.
+Sleeping saves your game as usual. Unofficial fan project.
