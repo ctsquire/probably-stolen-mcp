@@ -2,6 +2,13 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## Unreleased
+
+Bridge: version 34 or newer. Workshop users should update the subscribed item, approve the mod again if the game asks and restart the game.
+
+- `deliver_gun_order` needs the new `gunOrderTradeToken` from `get_live_shop`, passed as `tradeToken`. Delivering destroys the gun, and the reward was the only check: an order paid in goods always quotes 0, so a gun swapped onto the scale after the quote was handed over unnoticed.
+- `take_gun_reward` says that part of a stack may be on the scale when the game moves only some of it.
+
 ## 0.17.0
 
 Bridge: version 33 is bundled; the server still accepts version 31. Workshop users should update the subscribed item, approve the mod again in the Mods menu and restart the game. The game now also asks for network access ("Access the internet"): the mod uses it to listen for AI apps on this PC only.

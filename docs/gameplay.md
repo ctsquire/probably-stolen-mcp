@@ -35,7 +35,7 @@ Since game 1.0.1 an order can pay in two ways, shown in `gunOrderRewardKind`:
 A faction order names its faction in `gunOrderFaction`. `gunOrderFactionDeal` is true when the faction discount has been accepted, and the credit amounts are then already discounted.
 
 1. For a `spec` or `best` order, pick a gun, fit mods with `fit_gun_mod`, and move the gun to the **Back counter** (the scale). For a `service` order, advance the greeting so the customer's gun appears on the counter, then fit mods to it; the customer pays for the parts.
-2. When `canDeliverGunOrder` is true, call `deliver_gun_order` with the current customer token and `gunOrderReward` (0 for an order paid in goods).
+2. When `canDeliverGunOrder` is true, call `deliver_gun_order` with the current customer token, `gunOrderReward` (0 for an order paid in goods) and `gunOrderTradeToken` as `tradeToken`. The gun is gone afterwards: the token stops matching if the gun on the scale, its mods or the reward changes, so a different gun is never handed over by mistake.
 3. For an order paid in goods, `gunRewardPickOpen` is now true and `gunRewardLeft` says how many credits' worth you may still take. Call `take_gun_reward` with the `offerIds` you want and the sum of their `rewardValue` as `expectedPrice`. You can take goods in several calls. Anything not taken is lost when you dismiss the customer. The goods cannot be selected with `select_customer_offer`, before or after delivery. Offer IDs are renumbered after each take, so read the live shop between calls.
 4. Read the live shop again: the customer may stay to buy ammunition, a melee weapon, or munitions within a stated budget.
 

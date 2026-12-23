@@ -84,14 +84,14 @@ describe('live action hints', () => {
       return hint.reason;
     };
     const credits = reason({ gunOrderRewardKind: 'credits', gunOrderReward: 180 });
-    assert.equal(credits, 'The gun meets the order; pass gunOrderReward as expectedPrice.');
+    assert.equal(credits, 'The gun meets the order; pass gunOrderReward as expectedPrice and gunOrderTradeToken as tradeToken.');
     assert.equal(reason({ gunOrderReward: 180 }), credits, 'a bridge without gunOrderRewardKind is read as a credit order');
 
     const items = reason({ gunOrderRewardKind: 'items', gunOrderReward: 0, gunOrderCreditValue: 240 });
     assert.match(items, /pays in goods, not credits/);
     assert.match(items, /gunOrderRewardAllowance/);
     assert.match(items, /take_gun_reward/);
-    assert.match(items, /Pass gunOrderReward \(0\) as expectedPrice/);
+    assert.match(items, /Pass gunOrderReward \(0\) as expectedPrice and gunOrderTradeToken as tradeToken/);
     assert.doesNotMatch(credits, /goods/);
 
     assert.match(reason({ gunOrderRewardKind: 'credits', gunOrderFactionDeal: true }), /faction discount is accepted/);

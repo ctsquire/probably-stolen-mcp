@@ -9,9 +9,9 @@ namespace ProbablyStolenMcpBridge
     /// </summary>
     internal sealed class TradeBridge
     {
-        private Quote negotiated, bulkBuy, bulkSell, wholesale;
+        private Quote negotiated, bulkBuy, bulkSell, wholesale, gunOrder;
 
-        internal void Reset() { negotiated = bulkBuy = bulkSell = wholesale = null; }
+        internal void Reset() { negotiated = bulkBuy = bulkSell = wholesale = gunOrder = null; }
 
         internal void FillQuotes(BridgeReply reply, PlayerStore store)
         {
@@ -23,6 +23,12 @@ namespace ProbablyStolenMcpBridge
             reply.sellAllTradeToken = UpdateQuote(ref bulkSell, reply, "sell_all", reply.canSellAll ? counter.GetBackInvItems() : null);
             reply.wholesaleTradeToken = UpdateQuote(ref wholesale, reply, "wholesale",
                 reply.canAcceptWholesale ? counter.GetAllNonOwnedItem() : null);
+            // Delivering destroys the gun. The reward alone cannot tell two guns apart: an order paid in goods
+            // always quotes 0. The stats are part of the quote because changing a mod keeps the same gun.
+            var gun = reply.canDeliverGunOrder ? GunOrderData.ResolveOrderGun() : null;
+            reply.gunOrderTradeToken = UpdateQuote(ref gunOrder, reply,
+                "gun_order " + reply.gunOrderReward + " " + reply.gunOrderRewardAllowance + " " + reply.gunOrderGunStats,
+                gun == null ? null : new[] { gun });
         }
 
         internal static bool CheckQuote(BridgeRequest request, BridgeReply reply, string token)
