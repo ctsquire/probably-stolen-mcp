@@ -2,11 +2,13 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
-## Unreleased
+## 0.18.0
 
-Bridge: version 34 or newer. Workshop users should update the subscribed item, approve the mod again if the game asks and restart the game.
+Bridge: version 34 or newer. Update the server and the mod together: this server refuses older mods, and older servers cannot deliver gun orders with this mod. Workshop users should update the subscribed item, approve the mod again if the game asks and restart the game.
 
-- `deliver_gun_order` needs the new `gunOrderTradeToken` from `get_live_shop`, passed as `tradeToken`. Delivering destroys the gun, and the reward was the only check: an order paid in goods always quotes 0, so a gun swapped onto the scale after the quote was handed over unnoticed.
+The gun order change was played in game 1.0.1.5 with orders paid in credits, orders paid in goods and service orders.
+
+- `deliver_gun_order` needs the new `gunOrderTradeToken` from `get_live_shop`, passed as `tradeToken`. Delivering destroys the gun, and the reward was the only check: an order paid in goods always quotes 0, so a gun swapped onto the scale after the quote was handed over unnoticed. Changing a part on the gun now also needs a fresh quote.
 - `take_gun_reward` says that part of a stack may be on the scale when the game moves only some of it.
 
 ## 0.17.0
