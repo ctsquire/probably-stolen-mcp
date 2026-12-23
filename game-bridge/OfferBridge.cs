@@ -168,8 +168,9 @@ namespace ProbablyStolenMcpBridge
                 }
                 if (slot.TryAcceptOnce(offer.Quantity) != offer.Quantity)
                 {
+                    // Part of it may be on the scale as a separate stack, which cannot be told apart here.
                     reply.actionMayHaveRun = true;
-                    reply.message = "The game did not move all of " + offer.Item.GetDisplayName(true) + " onto the scale. Read the live shop again." + PutBack(moved, scale, reply);
+                    reply.message = "The game did not move all of " + offer.Item.GetDisplayName(true) + " onto the scale; some of it may be there. Read the live shop again." + PutBack(moved, scale, reply);
                     return false;
                 }
                 moved.Add(offer);

@@ -418,6 +418,13 @@ describe('save guards in the C# bridge', () => {
     assertOrder(await bridgeSource('ShopToolsBridge.cs'), 'ConfirmationGuard.Blocks(reply)', 'item.ActivateSlotItem()', 'ConfirmationGuard.Decline(reply', '"Used "');
   });
 
+  it('hands over only the gun that was quoted, since delivering destroys it', async () => {
+    assertOrder(await bridgeSource('GunBridge.cs'), 'TradeBridge.CheckQuote(request, reply, reply.gunOrderTradeToken)', 'OnOfferAcceptClick();');
+    assertOrder(await bridgeSource('TradeBridge.cs'), 'GunOrderData.ResolveOrderGun()', 'reply.gunOrderTradeToken = UpdateQuote(', 'reply.gunOrderGunStats');
+    // The quote reads the reward and stats, so they must be filled first.
+    assertOrder(await bridgeSource('ProbablyStolenMcpBridge.cs'), 'GunBridge.FillStatus(', 'trades.FillQuotes(');
+  });
+
   it('answers with a warning when the game version check itself fails', async () => {
     assertOrder(await bridgeSource('GameApiCheck.cs'), 'try { warnings = Check(); }', 'catch (Exception error)', 'MethodImplOptions.NoInlining', 'private static string Check()');
   });

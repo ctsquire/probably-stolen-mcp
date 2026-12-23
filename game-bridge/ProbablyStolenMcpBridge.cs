@@ -39,7 +39,7 @@ namespace ProbablyStolenMcpBridge
         private const string ModId = "probably_stolen_mcp_bridge";
         private const int ReadProtocolVersion = 1;
         private const int ActionProtocolVersion = 2;
-        private const int BridgeVersion = 33;
+        private const int BridgeVersion = 34;
         /// <summary>Largest request the bridge acts on; larger ones get an error reply.</summary>
         private const int MaxRequestLength = 4096;
         /// <summary>Requests this large are not even parsed, so the caller times out.</summary>
@@ -1186,6 +1186,7 @@ namespace ProbablyStolenMcpBridge
         public string gunOrderGunStats;
         public bool gunOrderAccepted;
         public int gunOrderReward;
+        public string gunOrderTradeToken;
         public string gunOrderRewardKind;
         public int gunOrderCreditValue;
         public int gunOrderRewardAllowance;

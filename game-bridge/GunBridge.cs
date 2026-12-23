@@ -168,6 +168,7 @@ namespace ProbablyStolenMcpBridge
             }
             if (request.expectedPrice != reply.gunOrderReward)
             { reply.message = "The order reward changed. Read the live shop again."; return false; }
+            if (!TradeBridge.CheckQuote(request, reply, reply.gunOrderTradeToken)) return false;
             NegociationUIManager.Instance.OnOfferAcceptClick();
             reply.message = reply.gunOrderRewardKind == "items"
                 ? "Delivered the gun order, which pays in goods: pick them with take_gun_reward, up to gunRewardLeft credits' worth, then dismiss the customer."

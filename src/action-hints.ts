@@ -121,8 +121,8 @@ function barterHints(shop: BridgeReply): ActionHint[] {
 /** An item-reward order reports gunOrderReward 0 because it pays in goods, not because it is worthless. */
 function gunOrderReason(shop: BridgeReply): string {
   const parts = shop.gunOrderRewardKind === 'items'
-    ? ['The gun meets the order. It pays in goods, not credits: gunOrderReward is 0, and gunOrderRewardAllowance is how many credits\' worth of goods you may take afterwards with take_gun_reward. Pass gunOrderReward (0) as expectedPrice.']
-    : ['The gun meets the order; pass gunOrderReward as expectedPrice.'];
+    ? ['The gun meets the order. It pays in goods, not credits: gunOrderReward is 0, and gunOrderRewardAllowance is how many credits\' worth of goods you may take afterwards with take_gun_reward. Pass gunOrderReward (0) as expectedPrice and gunOrderTradeToken as tradeToken.']
+    : ['The gun meets the order; pass gunOrderReward as expectedPrice and gunOrderTradeToken as tradeToken.'];
   if (shop.gunOrderFactionDeal === true) parts.push('The faction discount is accepted, so the credit amounts are already discounted.');
   return parts.join(' ');
 }
