@@ -98,6 +98,10 @@ If the token may have leaked, revoke it at once: in Steam, **Settings → Securi
 
 Change dependencies in `package.json`, then run **Update lockfile** from the repository's Actions tab to refresh `package-lock.json`.
 
+## Test the shop faucet
+
+With bridge 35 or newer at the main menu and starting perks available, run `npm run build` and then `node test/live-faucet.ts`. The test starts a fresh Water Merchant save with Working Pipes, fills a bottle and checks that a stale snapshot and a second fill are refused. It returns to the main menu on success.
+
 ## Run the live trade smoke test
 
 With the current bridge installed and the Windows game at its main menu, run this from the repository root:

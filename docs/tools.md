@@ -16,9 +16,9 @@ Every tool the server offers, and how the live game controls behave. MCP clients
 | `dismiss_current_customer` | Dismisses the customer at the counter. Requires the shop and customer tokens from `get_live_shop`. |
 | `report_current_customer` | Uses the counter alarm on the current customer. An optional reason checks for stolen goods or serious contraband first. |
 | `shotgun_action` | Equips, fires, or holsters the shop shotgun. Equipping and firing require the current customer token. |
-| `list_live_inventory` | Lists owned shop items and containers, or the ground, pockets, and backpack storage at the Dumping Ground or the Commissary. |
+| `list_live_inventory` | Lists owned shop items and containers, including the faucet when a water tap is unlocked, or the ground, pockets, and backpack storage at the Dumping Ground or the Commissary. |
 | `move_item` | Moves a whole item stack or a specified quantity to a different listed container when a legal slot is available. |
-| `use_item_on_item` | Uses an owned item on an inventory item or a current customer offer, including testing a sample with a scanner. |
+| `use_item_on_item` | Uses an owned item on an inventory item or a current customer offer, including testing a sample with a scanner. To fill a water container, pass its `itemId` and the faucet's item ID as `targetItemId`. |
 | `scratch_ticket` | Scratches all panels of an owned Scratcher Ticket at the shop or Dumping Ground and cashes in a win unless told not to. |
 | `shop_day_action` | Closes the morning report and opens or closes the shop. Every morning, read `get_shop_report`, then use `close_report`. |
 | `end_day` | Sleeps, pays the nightly services, and advances to the next morning. Sleeping overwrites the current save, so this tool is marked destructive. Never sleep in a save opened only for testing or inspection. |

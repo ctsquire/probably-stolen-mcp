@@ -17,7 +17,7 @@ namespace ProbablyStolenMcpBridge
   {
     ""name"": ""list_live_inventory"",
     ""title"": ""List owned items and containers in the live game"",
-    ""description"": ""List the items and containers the player owns in the loaded shop. Search by item name, identifier or container."",
+    ""description"": ""List the items and containers the player owns in the loaded shop, including the faucet when a water tap is unlocked. Search by item name, identifier or container."",
     ""inputSchema"": {
       ""type"": ""object"",
       ""properties"": {

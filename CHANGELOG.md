@@ -2,6 +2,12 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
+## Unreleased
+
+Bridge 35 is bundled. The server still accepts bridge 34.
+
+- With bridge 35, `list_live_inventory` shows the shop faucet once you unlock a water tap. To fill a bottle or jug, use `use_item_on_item` with the container as `itemId` and the faucet as `targetItemId` ([#110](https://github.com/ctsquire/probably-stolen-mcp/issues/110)).
+
 ## 0.18.0
 
 Bridge: version 34 or newer. Update the server and the mod together: this server refuses older mods, and older servers cannot deliver gun orders with this mod. Workshop users should update the subscribed item, approve the mod again if the game asks and restart the game.
