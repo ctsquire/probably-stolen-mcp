@@ -109,7 +109,7 @@ namespace ProbablyStolenMcpBridge
             int requested = request.quantity == 0 ? source.Quantity : request.quantity;
             reply.requestedQuantity = requested;
             if (requested < 1 || requested > source.Quantity ||
-                !CanMoveItem(item) || target.Grid.IsInsertLocked() ||
+                !CanMoveItem(item) || !target.AcceptsItems ||
                 !ReferenceEquals(item.parentInventory, source.Container.Grid) ||
                 ContainsGrid(item, target.Grid))
             {
@@ -185,6 +185,14 @@ namespace ProbablyStolenMcpBridge
                 return;
             }
 
+            // The game accepts a drop on the faucet even when no more water fits.
+            bool filling = WaterHelper.IsFaucet(subject);
+            if (filling && (!tool.IsTag("LIQUID_CONTAINER_TAG") || !CanMoveItem(tool)))
+            { reply.message = "Choose a movable water container to fill at the faucet."; return; }
+            if (filling && WaterHelper.IsFull(tool))
+            { reply.message = source.Name + " is already full."; return; }
+            int volumeBefore = filling ? WaterHelper.GetTotalVolume(tool) : 0;
+
             if (ConfirmationGuard.Blocks(reply)) return;
             Invalidate();
             // Same order as a drop: item behaviours first, then the item's own target handler if it still applies.
@@ -192,6 +200,13 @@ namespace ProbablyStolenMcpBridge
             if (behaviours != null) behaviours.Target(tool, subject);
             if (!ConfirmationGuard.IsOpen && tool.MayTarget(subject) && tool.CanTarget(subject)) tool.Target(subject);
             if (ConfirmationGuard.Decline(reply, source.Name)) return;
+            if (filling)
+            {
+                reply.ok = WaterHelper.GetTotalVolume(tool) > volumeBefore;
+                reply.message = reply.ok ? "Added water to " + source.Name + " at the faucet." :
+                    "The faucet did not add any water to " + source.Name + ".";
+                return;
+            }
             reply.ok = true;
             reply.message = "Used " + source.Name + " on " + reply.destinationName + ". Read the live inventory or tank to check the result.";
         }
@@ -449,6 +464,10 @@ namespace ProbablyStolenMcpBridge
                 AddRoot(inventory, entry.vendingFountainWindow, "Water fountain");
             if (entry.trashcan != null) AddRoot(inventory, entry.trashcan, "Trash can");
             AddRoot(inventory, entry.docInvWindow, "Document holder");
+            // The game creates the fixture even before the player unlocks a water supply.
+            if (EmporiumEntry.IsWaterTapUnlocked() && entry.faucetWindow != null && entry.faucetWindow.IsVisible() &&
+                entry.faucetElement != null && entry.faucetElement.childItem != null)
+                AddRoot(inventory, entry.faucetWindow, "Faucet");
             return inventory;
         }
 
@@ -521,7 +540,7 @@ namespace ProbablyStolenMcpBridge
         private static void IncludeContainer(GridEntry entry, HashSet<int> seen, List<InventoryContainer> containers)
         {
             if (containers.Count >= MaxListedContainers || !seen.Add(entry.Id)) return;
-            containers.Add(new InventoryContainer { containerId = entry.Id, name = entry.Name, acceptsItems = !entry.Grid.IsInsertLocked() });
+            containers.Add(new InventoryContainer { containerId = entry.Id, name = entry.Name, acceptsItems = entry.AcceptsItems });
         }
 
         private static bool ContainsGrid(GameItem item, GameInventory target)
@@ -572,6 +591,12 @@ namespace ProbablyStolenMcpBridge
             internal readonly string Name;
             internal readonly GameInventory Grid;
             internal readonly bool IsRoot;
+
+            // The faucet is an item target, but its slot is never a storage destination.
+            internal bool AcceptsItems
+            {
+                get { return !ReferenceEquals(Grid, EmporiumEntry.Instance.faucetElement) && !Grid.IsInsertLocked(); }
+            }
 
             internal GridEntry(int id, string name, GameInventory grid, bool isRoot)
             {

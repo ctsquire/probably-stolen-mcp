@@ -49,6 +49,12 @@ Inventory rows and customer offers carry the game's hover tooltip in `details`: 
 
 Items marked `inspectable` open a close-up with `inspection_action`. `inspectionCloseUp` describes each part against the standard genuine design without saying whether the item is fake. For a customer's item, `confrontOptions` lists the issues you can raise; `confront` calls one out and the game judges it. An appraisal customer (`customerIntent` `APPRAISAL_SERVICE`) pays for a quote with `appraise_item`.
 
+## Fill a water container
+
+At the shop, search `list_live_inventory` for `faucet`. With bridge 35 or newer, it appears once you unlock a Gutterflow or Rustwater tap. The separate water fountain sells stock overnight.
+
+Find an empty or partly filled bottle or jug in the same `inventorySnapshot`. Call `use_item_on_item` with the container's `itemId` and the faucet's **item ID** as `targetItemId`. The game mixes the selected supply with any liquid already inside. Check the container's `details` in the refreshed inventory.
+
 ## Test water and chemicals
 
 Use a water scanner, chemical scanner, or plant analyser on an item with `use_item_on_item`, or check a water test strip with `use_item`. `get_live_shop` then reports the open panel in `testerOpen` and its text in `testerText`. `tester_action` confronts the customer with the result, relabels your own item to match it, or closes the panel. With a Labeler, `label_item` changes what an item's label claims; with a Blue Labeler, `label_item` `rename` gives it a custom name.
