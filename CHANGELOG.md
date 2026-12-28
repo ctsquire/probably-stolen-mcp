@@ -2,11 +2,13 @@
 
 Notable changes to the MCP server and the in-game bridge. The server needs the bridge version shown for each release or newer; `npx -y probably-stolen-mcp@latest install` installs the matching bridge.
 
-## Unreleased
+## 0.19.0
 
-Bridge 35 is bundled. The server still accepts bridge 34.
+Bridge 35 is bundled. The server still accepts bridge 34, but filling containers at the faucet needs bridge 35. Workshop users should update the subscribed item, approve the mod again if asked and restart the game.
 
-- With bridge 35, `list_live_inventory` shows the shop faucet once you unlock a water tap. To fill a bottle or jug, use `use_item_on_item` with the container as `itemId` and the faucet as `targetItemId` ([#110](https://github.com/ctsquire/probably-stolen-mcp/issues/110)).
+- Once you unlock a water tap, search `list_live_inventory` for `faucet`. To fill a bottle or jug, call `use_item_on_item` with the container as `itemId` and the faucet as `targetItemId`. The bridge checks that the water level rose and tells you if the container was already full.
+
+The faucet was tested in game 1.0.2.2. On this version the bridge still warns about dialogue prices and refuses choices it can't price.
 
 ## 0.18.0
 
